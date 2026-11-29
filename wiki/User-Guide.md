@@ -28,7 +28,7 @@ Compasslet can't keep reading location after you switch, the drive ends about 15
 The drive ends when you end the Live Activity, when location access or Precise Location is
 turned off, or after eight hours. It also ends a minute after CarPlay disconnects (change this
 in Settings › Live Activity › Auto-Stop; see [Live Activity Settings](#live-activity-settings)),
-and after the Start Live Activity shortcut's Wait Time, 15 minutes by default, when you start
+and after the Start Live Activity action's Wait Time, 15 minutes by default, when you start
 the Live Activity from Shortcuts or Siri unless Compasslet sees CarPlay (change this on the
 action in the Shortcuts app; see [Start Live Activity Wait Time](#start-live-activity-wait-time)).
 Without Compasslet open on CarPlay, it sees CarPlay only when your iPhone
@@ -50,8 +50,9 @@ In Compasslet's Settings › Live Activity:
   location, which uses more battery. Drives always end after eight hours. If you
   dismissed the Live Activity, or it couldn't start, the drive ends a minute after CarPlay
   disconnects whatever Auto-Stop is set to, and a drive started from Shortcuts or Siri away
-  from the car still ends after the shortcut's Wait Time unless CarPlay connects. The same goes
-  for a Live Activity started again away from the car from Shortcuts or Siri.
+  from the car still ends after the Start Live Activity action's Wait Time unless CarPlay
+  connects. The same goes for a Live Activity started again away from the car from Shortcuts or
+  Siri.
 
 ### Start Live Activity Wait Time
 

@@ -287,13 +287,14 @@ checks it too.
 
 The choice is stored with the update frequency as `LiveActivityPreferences` (in
 `Sources/CompassCore/LiveActivityPreferences.swift`) by `LiveActivitySettingsStore`
-(`App/LiveActivity/LiveActivitySettingsStore.swift`), as JSON in the app group's defaults
-beside the appearance. Nothing is saved until a choice changes, and a missing or unknown value
-reads as the standard one, so no migration is needed. The update frequency is saved under the
-key `refreshRate`, its name in early test builds, and their withdrawn 30 s choice reads as Every
-Second. Test builds of 1.1.0 also saved a Shortcut Wait Time under `shortcutWait`, which the
-Start shortcut's Wait Time replaced. Decoding ignores it, and `LiveActivitySettingsStore.init`
-saves the choices again without it when `LiveActivityPreferences.holdsWithdrawnKeys` finds it.
+(`App/LiveActivity/LiveActivitySettingsStore.swift`), as JSON in the app group's defaults beside
+the appearance. Nothing is saved until a choice changes, and a missing or unknown value reads as
+the standard one, so no migration is needed, except for the withdrawn key below. The update
+frequency is saved under the key `refreshRate`, its name in early test builds, and their
+withdrawn 30 s choice reads as Every Second. Test builds of 1.1.0 also saved a Shortcut Wait
+Time under `shortcutWait`, which the Start shortcut's Wait Time replaced. Decoding ignores it,
+and `LiveActivitySettingsStore.init` saves the choices again without it when
+`LiveActivityPreferences.holdsWithdrawnKeys` finds it.
 
 ## Live Activity lifecycle
 

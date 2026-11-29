@@ -191,12 +191,12 @@ final class DriveSessionController {
   /// It is also the standard auto-stop delay once the car leaves (`LiveActivityAutoStop`).
   static let carPlayAbsenceLimit: TimeInterval = 60
   /// How long a drive started from the Start shortcut waits for CarPlay or car audio unless the
-  /// shortcut's Wait Time option says otherwise (`ShortcutCarWait`). A CarPlay automation usually runs it while CarPlay is
-  /// connected, but without Compasslet's CarPlay scene the app sees the car only through the
-  /// audio route, which iOS often doesn't report to a background app while nothing plays. So the
-  /// drive allows for a parked start before it treats the car as gone. No choice is unlimited, so
-  /// a start away from the car doesn't keep using location for long without CarPlay
-  /// ([#334](https://github.com/lunchbox-labs/compasslet/issues/334)).
+  /// shortcut's Wait Time option says otherwise (`ShortcutCarWait`). A CarPlay automation usually
+  /// runs it while CarPlay is connected, but without Compasslet's CarPlay scene the app sees the
+  /// car only through the audio route, which iOS often doesn't report to a background app while
+  /// nothing plays. So the drive allows for a parked start before it treats the car as gone. No
+  /// choice is unlimited, so a start away from the car doesn't keep using location for long without
+  /// CarPlay ([#334](https://github.com/lunchbox-labs/compasslet/issues/334)).
   static let shortcutCarWait = ShortcutCarWait.standard.delay
   /// How long a drive waits for a reading after location reports that the app isn't in use
   /// before it ends, since the report can arrive while readings still flow and readings can be
