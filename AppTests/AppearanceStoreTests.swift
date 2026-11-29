@@ -785,14 +785,12 @@ struct AppearanceStoreTests {
     store.update {
       $0.updateFrequency = .everyFifteenSeconds
       $0.autoStop = .never
-      $0.shortcutWait = .fiveMinutes
     }
     #expect(store.preferences.updateFrequency == .everyFifteenSeconds)
     // A relaunch reads the saved choices.
     let reopened = LiveActivitySettingsStore(defaults: defaults)
     #expect(reopened.preferences == store.preferences)
     #expect(reopened.preferences.autoStop == .never)
-    #expect(reopened.preferences.shortcutWait == .fiveMinutes)
     // Every choice reads differently, and the standard ones are the first listed.
     let rates = LiveActivityUpdateFrequency.allCases.map(\.title)
     let stops = LiveActivityAutoStop.allCases.map(\.title)
@@ -800,10 +798,27 @@ struct AppearanceStoreTests {
     #expect(Set(stops).count == stops.count)
     #expect(LiveActivityUpdateFrequency.allCases.first == LiveActivityPreferences().updateFrequency)
     #expect(LiveActivityAutoStop.allCases.first == LiveActivityPreferences().autoStop)
-    // The shortcut waits are listed shortest first, so the standard, the longest, is last.
-    let waits = LiveActivityShortcutWait.allCases.map(\.title)
-    #expect(Set(waits).count == waits.count)
-    #expect(LiveActivityShortcutWait.allCases.last == LiveActivityPreferences().shortcutWait)
+  }
+
+  /// Test builds of 1.1.0 saved a Shortcut Wait Time choice, which the Start shortcut's Wait Time
+  /// option replaced. The first launch saves the other choices again without it.
+  @Test func liveActivitySettingsDropTheWithdrawnShortcutWaitTime() throws {
+    let name = "live-activity-settings-tests-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let saved = Data(#"{"refreshRate":5,"autoStop":0,"shortcutWait":60}"#.utf8)
+    defaults.set(saved, forKey: "liveActivitySettings")
+    let store = LiveActivitySettingsStore(defaults: defaults)
+    #expect(store.preferences.updateFrequency == .everyFiveSeconds)
+    #expect(store.preferences.autoStop == .never)
+    let rewritten = try #require(defaults.data(forKey: "liveActivitySettings"))
+    let stored = try JSONDecoder().decode([String: Int].self, from: rewritten)
+    #expect(stored == ["refreshRate": 5, "autoStop": 0])
+    // Saved choices without it are left as they are.
+    let current = Data(#"{"refreshRate":15,"autoStop":300}"#.utf8)
+    defaults.set(current, forKey: "liveActivitySettings")
+    _ = LiveActivitySettingsStore(defaults: defaults)
+    #expect(defaults.data(forKey: "liveActivitySettings") == current)
   }
 }
 

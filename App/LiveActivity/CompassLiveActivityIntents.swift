@@ -5,15 +5,28 @@ import CompassCore
 /// Activity intent can start a Live Activity there. When In Use location may not start in the
 /// background, so if location reports that the app isn't in use, or no reading arrives, the
 /// intent asks to continue in the foreground and starts again there. Without CarPlay, the
-/// drive ends after the Shortcut Wait Time (`DriveSessionController.shortcutStartWait`).
+/// drive ends after the shortcut's Wait Time.
 struct StartLiveActivityIntent: LiveActivityIntent {
   static var title: LocalizedStringResource { "Start Live Activity" }
   static var description: IntentDescription? {
     IntentDescription(
-      "Starts the Compasslet Live Activity for a CarPlay drive. Once CarPlay disconnects, it ends after the Auto-Stop time set in Settings, a minute by default. If CarPlay doesn’t connect, it ends after the Shortcut Wait Time set in Settings, 15 minutes by default."
+      "Starts the Compasslet Live Activity for a CarPlay drive. If CarPlay doesn’t connect, it ends after the wait time you choose here, 15 minutes by default. Once CarPlay disconnects, it ends after the Auto-Stop time set in Settings, a minute by default."
     )
   }
   static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
+
+  /// How long a start away from the car waits for CarPlay. A shortcut saved before this option
+  /// existed has no value for it, so it runs with the default, as Siri does. The default is a
+  /// literal, as the App Intents metadata needs, and matches `ShortcutCarWait.standard`.
+  @Parameter(
+    title: "Wait Time",
+    description: "How long the Live Activity waits for CarPlay before it ends.",
+    default: .fifteenMinutes)
+  var carWait: ShortcutCarWait
+
+  static var parameterSummary: some ParameterSummary {
+    Summary("Start Live Activity and wait up to \(\.$carWait) for CarPlay")
+  }
 
   /// How long a background start waits for location before starting in the foreground.
   static let backgroundLocationTimeout: Duration = .seconds(5)
@@ -21,7 +34,7 @@ struct StartLiveActivityIntent: LiveActivityIntent {
   @MainActor
   func perform() async throws -> some IntentResult & ProvidesDialog {
     let outcome = await LiveActivityShortcut.start(
-      CompassAppDelegate.sharedDrive,
+      CompassAppDelegate.sharedDrive, carWait: carWait.delay,
       canContinueInForeground: systemContext.currentMode.canContinueInForeground,
       waitingUpTo: Self.backgroundLocationTimeout
     ) {
@@ -30,6 +43,37 @@ struct StartLiveActivityIntent: LiveActivityIntent {
         alwaysConfirm: false)
     }
     return .result(dialog: outcome.dialog)
+  }
+}
+
+/// How long a Live Activity started from the Start shortcut away from the car waits for CarPlay
+/// or car audio before it ends. Raw values are stored in users' shortcuts, so they stay as they
+/// are. There is no unlimited wait, so a drive that the car never joins doesn't keep using
+/// location in the background without CarPlay
+/// ([#334](https://github.com/lunchbox-labs/compasslet/issues/334)).
+enum ShortcutCarWait: String, AppEnum, CaseIterable {
+  case oneMinute
+  case fiveMinutes
+  case fifteenMinutes
+
+  /// The wait for a shortcut that doesn't set one, and for Siri.
+  static let standard = ShortcutCarWait.fifteenMinutes
+
+  static let typeDisplayRepresentation: TypeDisplayRepresentation = "Wait Time"
+  // Lowercase, because Shortcuts shows the choice inside the action's sentence.
+  static let caseDisplayRepresentations: [ShortcutCarWait: DisplayRepresentation] = [
+    .oneMinute: "1 minute",
+    .fiveMinutes: "5 minutes",
+    .fifteenMinutes: "15 minutes",
+  ]
+
+  /// How long the drive waits for the car.
+  var delay: TimeInterval {
+    switch self {
+    case .oneMinute: 60
+    case .fiveMinutes: 5 * 60
+    case .fifteenMinutes: 15 * 60
+    }
   }
 }
 
@@ -75,7 +119,6 @@ protocol ShortcutDrive: AnyObject {
   var setupStatus: DriveSessionController.SetupStatus { get }
   var isAwaitingTheCar: Bool { get }
   var carWaitDelay: TimeInterval? { get }
-  var shortcutStartWait: TimeInterval { get }
   var hasLiveActivity: Bool { get }
   func startLiveActivity(carWait: TimeInterval) async
   func endLiveActivity() async
@@ -97,15 +140,16 @@ enum LiveActivityShortcut {
 
   enum EndOutcome: Equatable { case notRunning, ended }
 
-  /// Starts the drive, and when location can't start from here, ends it and asks to continue
-  /// in the foreground, where it starts again.
+  /// Starts the drive, waiting `carWait` for the car if it starts away from it, and when location
+  /// can't start from here, ends it and asks to continue in the foreground, where it starts again.
   static func start(
-    _ drive: some ShortcutDrive, canContinueInForeground: Bool, waitingUpTo timeout: Duration,
+    _ drive: some ShortcutDrive, carWait: TimeInterval = ShortcutCarWait.standard.delay,
+    canContinueInForeground: Bool, waitingUpTo timeout: Duration,
     continueInForeground: @MainActor () async throws -> Void
   ) async -> StartOutcome {
     let wasRunning =
       drive.isDriving && (drive.compactStatus == .active || drive.compactStatus == .starting)
-    await drive.startLiveActivity(carWait: drive.shortcutStartWait)
+    await drive.startLiveActivity(carWait: carWait)
     guard !wasRunning || !drive.isDriving else { return .alreadyRunning }
     if canContinueInForeground, await drive.needsForegroundStart(waitingUpTo: timeout),
       !Task.isCancelled
@@ -116,7 +160,7 @@ enum LiveActivityShortcut {
       } catch {
         return .openWhenParked
       }
-      await drive.startLiveActivity(carWait: drive.shortcutStartWait)
+      await drive.startLiveActivity(carWait: carWait)
     }
     return outcome(of: drive)
   }
@@ -154,7 +198,7 @@ extension LiveActivityShortcut.StartOutcome {
     case .couldNotStart:
       "The Live Activity couldn’t start. Make sure Live Activities are allowed for Compasslet in the Settings app."
     case .startedWithoutCarPlay(let wait):
-      switch LiveActivityShortcutWait(rawValue: Int(wait)) {
+      switch ShortcutCarWait.allCases.first(where: { $0.delay == wait }) {
       case .oneMinute: "Live Activity started. It ends in a minute unless CarPlay connects."
       case .fiveMinutes: "Live Activity started. It ends in 5 minutes unless CarPlay connects."
       case .fifteenMinutes: "Live Activity started. It ends in 15 minutes unless CarPlay connects."

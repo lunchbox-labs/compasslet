@@ -25,26 +25,11 @@ public enum LiveActivityAutoStop: Int, CaseIterable, Codable, Sendable {
   public var delay: TimeInterval? { self == .never ? nil : TimeInterval(rawValue) }
 }
 
-/// How long a drive started from the Start shortcut waits for CarPlay or car audio before it
-/// ends. Raw values are stable storage identifiers and give the wait in seconds. There is no
-/// unlimited wait, so a drive that the car never joins doesn't keep using location in the
-/// background without CarPlay.
-public enum LiveActivityShortcutWait: Int, CaseIterable, Codable, Sendable {
-  case oneMinute = 60
-  case fiveMinutes = 300
-  case fifteenMinutes = 900
-
-  /// How long the drive waits for the car.
-  public var delay: TimeInterval { TimeInterval(rawValue) }
-}
-
-/// How a drive's Live Activity updates and when it ends on its own. The standard update frequency
-/// and auto-stop keep the behaviour from before these settings existed; the standard shortcut
-/// wait is longer than the minute shortcut starts had before it.
+/// How a drive's Live Activity updates and when it ends on its own after the car leaves. The
+/// standard values keep the behaviour from before these settings existed.
 public struct LiveActivityPreferences: Codable, Hashable, Sendable {
   public var updateFrequency: LiveActivityUpdateFrequency = .everySecond
   public var autoStop: LiveActivityAutoStop = .oneMinute
-  public var shortcutWait: LiveActivityShortcutWait = .fifteenMinutes
 
   public init() {}
 
@@ -52,8 +37,12 @@ public struct LiveActivityPreferences: Codable, Hashable, Sendable {
   private enum CodingKeys: String, CodingKey {
     case updateFrequency = "refreshRate"
     case autoStop
-    case shortcutWait
   }
+
+  /// Keys earlier builds saved that no setting reads any more: test builds of 1.1.0 kept the
+  /// Shortcut Wait Time setting under `shortcutWait`, which is now the Start Live Activity
+  /// shortcut's own Wait Time option.
+  static let withdrawnKeys: Set<String> = ["shortcutWait"]
 
   /// Decodes saved values, keeping the standard choice for a key that is missing or holds a value
   /// this version doesn't know.
@@ -66,9 +55,6 @@ public struct LiveActivityPreferences: Codable, Hashable, Sendable {
     autoStop =
       (try? values.decodeIfPresent(LiveActivityAutoStop.self, forKey: .autoStop))
       ?? standard.autoStop
-    shortcutWait =
-      (try? values.decodeIfPresent(LiveActivityShortcutWait.self, forKey: .shortcutWait))
-      ?? standard.shortcutWait
   }
 
   /// Loads persisted choices, recovering the standard ones from missing or corrupt data.
@@ -77,5 +63,14 @@ public struct LiveActivityPreferences: Codable, Hashable, Sendable {
       return Self()
     }
     return preferences
+  }
+
+  /// Whether saved data holds a key no setting reads any more, so it should be saved again
+  /// without it.
+  public static func holdsWithdrawnKeys(_ data: Data?) -> Bool {
+    guard let data,
+      let saved = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    else { return false }
+    return !withdrawnKeys.isDisjoint(with: saved.keys)
   }
 }

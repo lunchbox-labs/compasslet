@@ -237,7 +237,7 @@ stateDiagram-v2
     [*] --> Present: drive starts with CarPlay or car audio
     [*] --> Awaited: drive starts with neither
     Awaited --> Present: CarPlay connects or car audio returns
-    Awaited --> Ended: its wait passes without the car (60 s, or the Shortcut Wait Time from the Start shortcut)
+    Awaited --> Ended: its wait passes without the car (60 s, or the Wait Time the Start shortcut sets)
     Present --> Left: CarPlay disconnects without car audio, or car audio drops without CarPlay
     Left --> Present: CarPlay connects or car audio returns
     Left --> Awaited: Live Activity started again with neither
@@ -248,10 +248,11 @@ stateDiagram-v2
 The states are `DriveSession.car`, a `CarPresence`: `present`, `awaited(since:limit:)` or
 `left(since:)`. `carAbsence(of:)` gives each its limit. A drive started away from the car gets
 the wait that `startLiveActivity(carWait:)` asks for, whatever auto-stop is set to: the 60 s
-start window (`carPlayAbsenceLimit`) by default, or the Shortcut Wait Time from the Start
-shortcut, which Shortcuts and Siri run (`DriveSessionController.shortcutStartWait`, read from
-`LiveActivityShortcutWait` at each start: 1, 5 or 15 minutes, 15 by default and
-`shortcutCarWait`). In practice a start from the app always finds the car, since the phone's
+start window (`carPlayAbsenceLimit`) by default, or the Wait Time on the Start shortcut, which
+Shortcuts and Siri run (the `carWait` parameter of `StartLiveActivityIntent`, a
+`ShortcutCarWait` passed to `LiveActivityShortcut.start` for each run: 1, 5 or 15 minutes, 15 by
+default, as `ShortcutCarWait.standard` and `shortcutCarWait`, for Siri and for shortcuts saved
+before the option existed). In practice a start from the app always finds the car, since the phone's
 button offers Start only with it, so the minute applies only when car audio drops just before
 the tap. The Start
 shortcut's longer wait is there because a CarPlay automation usually runs it while CarPlay is
@@ -259,7 +260,7 @@ connected but before Compasslet's CarPlay scene does, and without the scene the 
 car only through the audio route, which iOS often doesn't report to a background app while
 nothing plays. The drive then counts as away from the car though it isn't, and the longer wait
 gives a parked start time for the car to show. That is an open failure state
-([#374](https://github.com/lunchbox-labs/compasslet/issues/374)): a parked wait past the Shortcut
+([#374](https://github.com/lunchbox-labs/compasslet/issues/374)): a parked wait past the shortcut's
 Wait Time still ends the drive. No choice is unlimited, so a start away from the car doesn't
 keep using location without CarPlay for long, which
 [#334](https://github.com/lunchbox-labs/compasslet/issues/334) holds back. The wait counts from
@@ -290,7 +291,9 @@ The choice is stored with the update frequency as `LiveActivityPreferences` (in
 beside the appearance. Nothing is saved until a choice changes, and a missing or unknown value
 reads as the standard one, so no migration is needed. The update frequency is saved under the
 key `refreshRate`, its name in early test builds, and their withdrawn 30 s choice reads as Every
-Second.
+Second. Test builds of 1.1.0 also saved a Shortcut Wait Time under `shortcutWait`, which the
+Start shortcut's Wait Time replaced. Decoding ignores it, and `LiveActivitySettingsStore.init`
+saves the choices again without it when `LiveActivityPreferences.holdsWithdrawnKeys` finds it.
 
 ## Live Activity lifecycle
 
@@ -523,7 +526,7 @@ stateDiagram-v2
     NotInUse --> Ended: 15 s without a newer reading, or any other stopDrive
 ```
 
-`LiveActivityShortcut.start` asks for the drive's `shortcutStartWait` on both of its starts.
+`LiveActivityShortcut.start` asks for the shortcut's `carWait` on both of its starts.
 `LiveActivityShortcut.outcome(of:)` answers `startedWithoutCarPlay` with the drive's wait
 (`DriveSessionController.carWaitDelay`), whose dialog says the drive ends in that time unless
 CarPlay connects, only while the drive awaits the car
@@ -540,8 +543,8 @@ Auto-Stop is set to ([#357](https://github.com/lunchbox-labs/compasslet/issues/3
 real controller for a kept drive with Auto-Stop at 1 minute and Never, car audio found or gone
 at the start, the car connecting after it, CarPlay disconnecting during the restart, car audio
 dropping during the wait for location, the Live Activity dismissed again, and a new drive, each
-checked to run past the app's minute to the end of the 15 minutes, and a start with a shorter
-Shortcut Wait Time, changed between starts. `CarWaitTests` in
+checked to run past the app's minute to the end of the 15 minutes, and starts whose shortcuts set
+shorter Wait Times, one after another. `CarWaitTests` in
 `DriveSessionControllerTests.swift` covers the wait on the controller: the minute and the
 shortcut's wait, car audio during the wait, a Live Activity started again away from the car with
 the shortcut's wait, and a dismissal during it.
