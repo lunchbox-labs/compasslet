@@ -41,7 +41,7 @@ connected. You can change the Wait Time on the action in the Shortcuts app.
 
 ## Trouble with CarPlay?
 
-If the Live Activity doesn't start when you drive with CarPlay, add the
+If the Live Activity doesn't start on its own with CarPlay, add the
 [Live Activity Shortcuts](shortcuts.md). They start the Live Activity when CarPlay
 connects and end it when CarPlay disconnects, without unlocking your iPhone or opening
 Compasslet. You can also open that page from Compasslet's Settings › Help › Live Activity

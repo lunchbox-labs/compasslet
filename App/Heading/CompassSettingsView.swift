@@ -16,7 +16,7 @@ struct CompassSettingsView: View {
         Section("Display") {
           NavigationLink("Appearance") { AppearanceSettingsView() }
         }
-        Section("Driving") {
+        Section("CarPlay") {
           NavigationLink("Live Activity") { LiveActivitySettingsView() }
         }
         Section("Location") {
@@ -44,7 +44,7 @@ struct CompassSettingsView: View {
           Text("Help")
         } footer: {
           Text(
-            "If the Live Activity doesn’t start when you drive with CarPlay, these shortcuts start it when CarPlay connects and end it when CarPlay disconnects."
+            "If the Live Activity doesn’t start on its own with CarPlay, these shortcuts start it when CarPlay connects and end it when CarPlay disconnects."
           )
         }
         DiagnosticsSettingsSection()

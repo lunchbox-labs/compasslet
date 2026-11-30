@@ -9,7 +9,7 @@ Settings now links to the Live Activity Shortcuts guide, which helps if the Live
 
 The CarPlay dial now switches between light and dark with your car, even while the direction isn't changing.
 
-Start Live Activity shortcut fixes: it no longer ends a drive that's working again after a location problem, and when it restarts the Live Activity away from the car, it runs for as long as the shortcut says.
+Start Live Activity shortcut fixes: it no longer ends a Live Activity that's working again after a location problem, and when it restarts the Live Activity away from the car, it runs for as long as the shortcut says.
 
 If location stops while Compasslet is open on CarPlay, the Live Activity now ends shortly after you switch to another CarPlay app or disconnect, instead of staying on without new directions.
 

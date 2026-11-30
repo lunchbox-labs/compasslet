@@ -11,22 +11,22 @@ described under [Support Requests](#support-requests).
 
 Compasslet asks for location access while you use it. On iPhone, location shows your
 coordinates, elevation and nearest city while the app is visible. The compass heading
-comes from the phone's compass sensor and does not need location access. During a
-drive, location gives your travel direction, including while another app is visible. A
-drive starts when you open Compasslet on CarPlay, or when you start the Live Activity in
-the Compasslet app, from Shortcuts or with Siri. It ends when you tap or run End Live
+comes from the phone's compass sensor and does not need location access. While the Live
+Activity runs, location gives your travel direction, including while another app is visible.
+The Live Activity starts when you open Compasslet on CarPlay, or when you start it in the
+Compasslet app, from Shortcuts or with Siri. It ends when you tap or run End Live
 Activity, a minute after CarPlay disconnects (you can choose a longer time, or Never, in
 Compasslet's Settings › Live Activity › Auto-Stop), after the Start Live Activity action's
 Wait Time (15 minutes unless you choose a shorter time on the action in the Shortcuts app) when
 it starts from Shortcuts or Siri and CarPlay isn't connected, when location access or Precise
-Location is turned off, or after eight hours. Dismissing the Live Activity ends the drive unless
-Compasslet is connected on CarPlay, where travel direction continues until CarPlay
+Location is turned off, or after eight hours. Dismissing the Live Activity stops travel
+direction unless Compasslet is connected on CarPlay, where travel direction continues until CarPlay
 disconnects or you end it.
 
 Apart from the nearest-city lookup below, location is used only on your device as it
 arrives. Compasslet does not save location or route history. The Live Activity shows
 your last travel direction, when it was recorded and your display choices, and it is
-removed when the drive ends or you dismiss it.
+removed when it ends or you dismiss it.
 
 You can change or turn off location access at any time in the Settings app under
 Privacy & Security › Location Services.
