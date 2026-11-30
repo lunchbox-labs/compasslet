@@ -14,7 +14,7 @@ struct LiveActivitySettingsView: View {
         Text("Update Frequency")
       } footer: {
         Text(
-          "How often the Live Activity gets a new direction during a drive. iOS decides when the Lock Screen and CarPlay show each update. Compasslet’s own CarPlay screen isn’t affected."
+          "How often the direction is updated for the Live Activity. iOS does not always immediately update the display. This is just how frequently the direction is checked and updated in the background."
         )
       }
       Section {
