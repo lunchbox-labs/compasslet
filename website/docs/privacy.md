@@ -19,7 +19,7 @@ Activity, a minute after CarPlay disconnects (you can choose a longer time, or N
 Compasslet's Settings › Live Activity › Auto-Stop), after the Start Live Activity action's
 Wait Time (15 minutes unless you choose a shorter time on the action in the Shortcuts app) when
 it starts from Shortcuts or Siri and CarPlay isn't connected, when location access or Precise
-Location is turned off, or after eight hours. Dismissing the Live Activity stops location
+Location is turned off, or after 8 hours. Dismissing the Live Activity stops location
 use unless Compasslet is connected on CarPlay, where travel direction continues until CarPlay
 disconnects or you end it.
 

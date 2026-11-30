@@ -23,7 +23,7 @@ struct LiveActivitySettingsView: View {
         Text("Auto-Stop")
       } footer: {
         Text(
-          "How long a Live Activity continues after CarPlay disconnects. Until it ends, Compasslet keeps using your location. Live Activities always end automatically after 8 hours."
+          "How long a Live Activity continues after CarPlay disconnects. Until it ends, Compasslet keeps using your location. This will continue to use more battery. Live Activities always end automatically after 8 hours."
         )
       }
     }
