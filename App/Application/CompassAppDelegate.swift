@@ -14,8 +14,7 @@ final class CompassAppDelegate: NSObject, UIApplicationDelegate {
       }),
       carAudioRoute: { CarAudioRouteMonitor.isConnected },
       backgroundTime: { holdBackgroundTime() },
-      autoStop: { settings.preferences.autoStop },
-      shortcutWait: { settings.preferences.shortcutWait })
+      autoStop: { settings.preferences.autoStop })
     carAudio = CarAudioRouteMonitor { [weak drive] connected in
       drive?.carAudioChanged(connected: connected)
     }

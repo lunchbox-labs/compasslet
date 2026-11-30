@@ -49,8 +49,10 @@ downloading them:
 - **Start:** when CarPlay **Is Connected**, run Compasslet's **Start Live Activity**.
 - **End:** when CarPlay **Is Disconnected**, run Compasslet's **End Live Activity**.
 
-Match the settings in these samples. Keep **Open When Run** on for Start Live Activity, so
-Compasslet can ask you to unlock your iPhone if it needs to.
+Match the settings in these samples. Start Live Activity also shows its Wait Time, as in
+"Start Live Activity and wait up to 15 minutes for CarPlay"; the sample predates it. Keep
+**Open When Run** on for Start Live Activity, so Compasslet can ask you to unlock your iPhone if
+it needs to.
 
 <div class="compasslet-samples" markdown>
 
@@ -66,8 +68,9 @@ Compasslet can ask you to unlock your iPhone if it needs to.
   on CarPlay. Dismissing it ends it unless Compasslet is open on CarPlay.
 - If your iPhone asks you to unlock it, unlock it when you're parked.
 - If Compasslet doesn't find CarPlay, a Live Activity started by Start Live Activity ends after
-  the Shortcut Wait Time in Compasslet's Settings › Live Activity (15 minutes unless you change
-  it).
+  the action's Wait Time, 15 minutes unless you change it. To change it, edit the shortcut or
+  automation in the Shortcuts app and tap the time in Start Live Activity: 1 minute, 5 minutes
+  or 15 minutes.
 - The End Compass shortcut is optional. Without it, the Live Activity ends once the
   Auto-Stop time in Compasslet's Settings › Live Activity › Auto-Stop has passed after
   CarPlay disconnects (a minute unless you change it), and stays on through brief
