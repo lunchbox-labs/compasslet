@@ -79,6 +79,27 @@ class DraftReleaseTests(unittest.TestCase):
         self.assertNotIn('Hand edits', body['body'])
         self.assertIn('**Build:** 52.1 (bbbbbbb)', body['body'])
 
+    def test_an_older_runs_build_never_replaces_a_newer_draft(self):
+        github = FakeGitHub(releases=[{'id': 7, 'tag_name': 'v1.1.0', 'draft': True,
+                                       'body': 'Notes\n\n**Build:** 52.1 (bbbbbbb)\n'}])
+        result, output = quietly(release_draft.draft_release, github, '1.1.0', '51.2', SHA)
+        self.assertIsNone(result)
+        self.assertEqual(github.writes(), [])
+        self.assertIn('already has newer build 52.1,', output)
+
+    def test_a_retried_attempt_of_the_same_run_updates_the_draft(self):
+        github = FakeGitHub(releases=[{'id': 7, 'tag_name': 'v1.1.0', 'draft': True,
+                                       'body': 'Notes\n\n**Build:** 52.1 (bbbbbbb)\n'}])
+        quietly(release_draft.draft_release, github, '1.1.0', '52.2', SHA)
+        self.assertEqual([path for _, path, _ in github.writes()], ['/releases/7'])
+
+    def test_duplicate_drafts_update_the_newest_and_warn(self):
+        github = FakeGitHub(releases=[{'id': 8, 'tag_name': 'v1.1.0', 'draft': True},
+                                      {'id': 7, 'tag_name': 'v1.1.0', 'draft': True}])
+        _, output = quietly(release_draft.draft_release, github, '1.1.0', '51.1', SHA)
+        self.assertEqual([path for _, path, _ in github.writes()], ['/releases/8'])
+        self.assertIn('::warning::2 drafts are tagged v1.1.0', output)
+
     def test_finds_a_draft_past_the_first_page(self):
         older = [{'id': n, 'tag_name': 'v0.' + str(n), 'draft': False} for n in range(100, 200)]
         github = FakeGitHub(releases=older + [{'id': 7, 'tag_name': 'v1.1.0', 'draft': True}])

@@ -64,6 +64,16 @@ def draft_release(github, version, build, sha):
         print('::warning::Tag ' + tag + ' already exists without a published release, so no draft was '
               'made; publishing one would use that tag, not this build.')
         return None
+    if matches:
+        current = re.search(r'\*\*Build:\*\* ((\d+)\.\d+)', matches[0].get('body') or '')
+        if current and int(current.group(2)) > int(build.split('.')[0]):
+            # A re-run of an older run's job keeps that run's build, so it must not move the draft back.
+            print('::warning::The ' + tag + ' draft already has newer build ' + current.group(1) +
+                  ', so it was left unchanged.')
+            return None
+        if len(matches) > 1:
+            print('::warning::' + str(len(matches)) + ' drafts are tagged ' + tag + '; only the newest was '
+                  'updated, so remove the others.')
     latest = github.request('GET', '/releases/latest')
     notes_request = {'tag_name': tag, 'target_commitish': sha}
     if latest is not None:
@@ -74,7 +84,6 @@ def draft_release(github, version, build, sha):
     body = notes['body'].rstrip() + '\n\n**Build:** ' + build + ' (' + sha[:7] + ')\n'
     fields = {'tag_name': tag, 'target_commitish': sha, 'name': tag, 'body': body, 'draft': True}
     if matches:
-        # The list is newest first; any older duplicate drafts are left for a person to remove.
         release = github.request('PATCH', '/releases/' + str(matches[0]['id']), fields)
         action = 'Updated'
     else:
