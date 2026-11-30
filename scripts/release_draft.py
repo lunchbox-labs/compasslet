@@ -54,7 +54,8 @@ def releases_for(github, tag):
         page += 1
 
 
-def draft_release(github, version, build, sha):
+def draft_release(github, version, build, sha, uploaded_now=True):
+    """uploaded_now is False when only this job is re-run, reusing an earlier attempt's upload."""
     tag = 'v' + version
     matches = releases_for(github, tag)
     if any(not release.get('draft') for release in matches):
@@ -65,9 +66,9 @@ def draft_release(github, version, build, sha):
               'made; publishing one would use that tag, not this build.')
         return None
     if matches:
-        current = re.search(r'\*\*Build:\*\* ((\d+)\.\d+)', matches[0].get('body') or '')
-        if current and int(current.group(2)) > int(build.split('.')[0]):
-            # A re-run of an older run's job keeps that run's build, so it must not move the draft back.
+        current = re.search(r'\*\*Build:\*\* ((\d+)\.\d+) \([0-9a-f]+\)\s*\Z', matches[0].get('body') or '')
+        if not uploaded_now and current and int(current.group(2)) > int(build.split('.')[0]):
+            # Re-running only an older run's draft job must not move the draft back to that run's build.
             print('::warning::The ' + tag + ' draft already has newer build ' + current.group(1) +
                   ', so it was left unchanged.')
             return None
@@ -109,7 +110,9 @@ def main():
         require(env.get('GITHUB_TOKEN'), 'GITHUB_TOKEN is missing.')
         github = GitHub(env.get('GITHUB_API_URL', 'https://api.github.com'), env['GITHUB_REPOSITORY'],
                         env['GITHUB_TOKEN'])
-        draft_release(github, version, build, sha)
+        # The upload's build number is the run number and attempt that uploaded it.
+        uploaded_now = build == env.get('GITHUB_RUN_NUMBER', '') + '.' + env.get('GITHUB_RUN_ATTEMPT', '')
+        draft_release(github, version, build, sha, uploaded_now)
         return 0
     except ReleaseError as error:
         print('Release draft failed: ' + str(error), file=sys.stderr)

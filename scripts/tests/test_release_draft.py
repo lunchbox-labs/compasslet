@@ -79,18 +79,24 @@ class DraftReleaseTests(unittest.TestCase):
         self.assertNotIn('Hand edits', body['body'])
         self.assertIn('**Build:** 52.1 (bbbbbbb)', body['body'])
 
-    def test_an_older_runs_build_never_replaces_a_newer_draft(self):
-        github = FakeGitHub(releases=[{'id': 7, 'tag_name': 'v1.1.0', 'draft': True,
-                                       'body': 'Notes\n\n**Build:** 52.1 (bbbbbbb)\n'}])
-        result, output = quietly(release_draft.draft_release, github, '1.1.0', '51.2', SHA)
+    NEWER = 'Notes with **Build:** 99.1 (ccccccc) quoted\n\n**Build:** 52.1 (bbbbbbb)\n'
+
+    def test_rerunning_only_an_older_runs_draft_job_never_moves_the_draft_back(self):
+        github = FakeGitHub(releases=[{'id': 7, 'tag_name': 'v1.1.0', 'draft': True, 'body': self.NEWER}])
+        result, output = quietly(release_draft.draft_release, github, '1.1.0', '51.1', SHA, False)
         self.assertIsNone(result)
         self.assertEqual(github.writes(), [])
         self.assertIn('already has newer build 52.1,', output)
 
-    def test_a_retried_attempt_of_the_same_run_updates_the_draft(self):
+    def test_a_new_upload_from_an_older_run_still_moves_the_draft(self):
+        github = FakeGitHub(releases=[{'id': 7, 'tag_name': 'v1.1.0', 'draft': True, 'body': self.NEWER}])
+        quietly(release_draft.draft_release, github, '1.1.0', '51.2', SHA, True)
+        self.assertEqual([path for _, path, _ in github.writes()], ['/releases/7'])
+
+    def test_only_the_last_build_line_counts(self):
         github = FakeGitHub(releases=[{'id': 7, 'tag_name': 'v1.1.0', 'draft': True,
-                                       'body': 'Notes\n\n**Build:** 52.1 (bbbbbbb)\n'}])
-        quietly(release_draft.draft_release, github, '1.1.0', '52.2', SHA)
+                                       'body': 'Mentions **Build:** 99.1 (ccccccc)\n\n**Build:** 50.1 (bbbbbbb)\n'}])
+        quietly(release_draft.draft_release, github, '1.1.0', '51.1', SHA, False)
         self.assertEqual([path for _, path, _ in github.writes()], ['/releases/7'])
 
     def test_duplicate_drafts_update_the_newest_and_warn(self):
@@ -143,7 +149,13 @@ class MainTests(unittest.TestCase):
         result, draft, _ = self.run_main()
         self.assertEqual(result, 0)
         draft.assert_called_once()
-        self.assertEqual(draft.call_args.args[1:], ('1.1.0', '51.1', SHA))
+        self.assertEqual(draft.call_args.args[1:], ('1.1.0', '51.1', SHA, False))
+
+    def test_a_build_uploaded_by_this_attempt_counts_as_new(self):
+        _, draft, _ = self.run_main(GITHUB_RUN_NUMBER='51', GITHUB_RUN_ATTEMPT='1')
+        self.assertIs(draft.call_args.args[4], True)
+        _, draft, _ = self.run_main(GITHUB_RUN_NUMBER='51', GITHUB_RUN_ATTEMPT='2')
+        self.assertIs(draft.call_args.args[4], False)
 
     def test_invalid_inputs_fail_before_any_request(self):
         for name, value in [('RELEASE_MARKETING_VERSION', ''), ('RELEASE_MARKETING_VERSION', '1.1.0; rm'),

@@ -30,9 +30,9 @@ or updates it if one exists. The draft is named for the version (for example `v1
 targets the uploaded commit and has release notes generated since the latest published
 release, ending with the build number and short commit. Each later release candidate
 for the same version moves the draft to its own commit and regenerates the notes,
-replacing any edits; re-running an older run doesn't move it back. Test builds leave
-the draft alone. If the version is already published, or its tag already exists, the
-run leaves a warning and makes no draft.
+replacing any edits; re-running only an older run's failed draft job doesn't move it
+back. Test builds leave the draft alone. If the version is already published, or its
+tag already exists, the run leaves a warning and makes no draft.
 
 Publishing the draft creates the version tag at the draft's commit. Before publishing,
 check that the build on the draft is the one Apple approved, since a release candidate
