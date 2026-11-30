@@ -14,7 +14,7 @@ struct LiveActivitySettingsView: View {
         Text("Update Frequency")
       } footer: {
         Text(
-          "How often the Live Activity gets a new direction during a drive. iOS decides when the Lock Screen and CarPlay show each update. Compasslet’s own CarPlay screen isn’t affected."
+          "How often, at most, the Live Activity gets a new direction. iOS doesn’t always show each update right away."
         )
       }
       Section {
@@ -23,7 +23,7 @@ struct LiveActivitySettingsView: View {
         Text("Auto-Stop")
       } footer: {
         Text(
-          "How long a drive continues after CarPlay disconnects. Until it ends, Compasslet keeps using your location, which uses more battery. Drives always end after eight hours."
+          "How long a Live Activity continues after CarPlay disconnects. Until it ends, Compasslet keeps using your location. This uses more battery. Live Activities always end automatically after 8 hours."
         )
       }
     }

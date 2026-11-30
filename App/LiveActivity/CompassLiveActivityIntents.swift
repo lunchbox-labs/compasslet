@@ -10,7 +10,7 @@ struct StartLiveActivityIntent: LiveActivityIntent {
   static var title: LocalizedStringResource { "Start Live Activity" }
   static var description: IntentDescription? {
     IntentDescription(
-      "Starts the Compasslet Live Activity for a CarPlay drive. If CarPlay doesn’t connect, it ends after the Wait Time you choose here, 15 minutes by default. Once CarPlay disconnects, it ends after the Auto-Stop time in Compasslet’s Settings, a minute by default."
+      "Starts the Compasslet Live Activity for CarPlay. If CarPlay doesn’t connect, it ends after the Wait Time you choose here, 15 minutes by default. Once CarPlay disconnects, it ends after the Auto-Stop time in Compasslet’s Settings, a minute by default."
     )
   }
   static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }

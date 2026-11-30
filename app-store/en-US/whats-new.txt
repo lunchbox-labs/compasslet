@@ -1,7 +1,7 @@
 New Live Activity settings:
 - Update Frequency sets how often the Live Activity gets a new direction: every second, every 5 seconds or every 15 seconds.
 - Auto-Stop sets how long the Live Activity keeps running after CarPlay disconnects: 1, 5 or 15 minutes, or never.
-- The defaults work as before, and the Live Activity always ends after eight hours.
+- The defaults work as before, and the Live Activity always ends after 8 hours.
 
 Start Live Activity in Shortcuts now has a Wait Time option. Choose how long the Live Activity waits for CarPlay before it ends, 1, 5 or 15 minutes, separately for each shortcut. It's 15 minutes unless you change it.
 
@@ -9,7 +9,7 @@ Settings now links to the Live Activity Shortcuts guide, which helps if the Live
 
 The CarPlay dial now switches between light and dark with your car, even while the direction isn't changing.
 
-Start Live Activity shortcut fixes: it no longer ends a drive that's working again after a location problem, and when it restarts the Live Activity away from the car, it runs for as long as the shortcut says.
+Start Live Activity shortcut fixes: it no longer ends a Live Activity that's working again after a location problem, and when it restarts the Live Activity away from the car, it runs for as long as the shortcut says.
 
 If location stops while Compasslet is open on CarPlay, the Live Activity now ends shortly after you switch to another CarPlay app or disconnect, instead of staying on without new directions.
 

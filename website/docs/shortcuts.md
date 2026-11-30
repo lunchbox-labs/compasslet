@@ -1,7 +1,7 @@
 # Live Activity Shortcuts
 
-Compasslet starts its Live Activity when you open it on CarPlay. If the Live Activity
-doesn't start on your drives, these two shortcuts start it when CarPlay connects and end it
+Compasslet starts its Live Activity when you open it on CarPlay. If the Live Activity doesn't
+start when you connect to CarPlay, these two shortcuts start it when CarPlay connects and end it
 when CarPlay disconnects. You don't need to unlock your iPhone or open Compasslet.
 
 Install Compasslet before you add the shortcuts.
@@ -65,7 +65,7 @@ it needs to.
 ## While You Drive
 
 - The Live Activity stays on while CarPlay is connected, whether or not you open Compasslet
-  on CarPlay. Dismissing it ends it unless Compasslet is open on CarPlay.
+  on CarPlay. Dismissing it ends it unless Compasslet is connected on CarPlay.
 - If your iPhone asks you to unlock it, unlock it when you're parked.
 - If Compasslet doesn't find CarPlay, a Live Activity started by Start Live Activity ends after
   the action's Wait Time, 15 minutes unless you change it. To change it, edit the shortcut or
