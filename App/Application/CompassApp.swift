@@ -10,6 +10,7 @@ struct CompassApp: App {
   init() {
     // Without a datastore, the Live Activity button tip never shows; the app works without it.
     try? Tips.configure()
+    WithdrawnCarPlayDisplaySummary.remove()
   }
 
   var body: some Scene {
@@ -20,6 +21,14 @@ struct CompassApp: App {
         // so it follows them while it's open.
         .tint(Color.accentColor)
     }
+  }
+}
+
+/// The summary of the car's CarPlay screen that earlier versions saved on each connection, for
+/// a Settings row since removed. Nothing reads it, so each launch deletes what they left.
+enum WithdrawnCarPlayDisplaySummary {
+  static func remove(from defaults: UserDefaults = .standard) {
+    defaults.removeObject(forKey: "carPlayDisplaySummary")
   }
 }
 
