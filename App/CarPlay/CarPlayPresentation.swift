@@ -24,7 +24,7 @@ struct CarPlayPresentation: Equatable {
         case .ready: "Start moving"
         }
     } else if !driving {
-      status = "Live Activity ended. Reopen Compasslet on CarPlay to start it."
+      status = "Live Activity ended. Reopen on CarPlay to start it."
     } else {
       switch presentation.status {
       case .waiting: status = "Start moving"
