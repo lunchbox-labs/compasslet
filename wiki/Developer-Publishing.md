@@ -31,8 +31,8 @@ targets the uploaded commit and has release notes generated since the latest pub
 release, ending with the build number and short commit. Each later release candidate
 for the same version moves the draft to its own commit and regenerates the notes,
 replacing any edits; re-running an older run doesn't move it back. Test builds leave
-the draft alone. If the version is already
-published, or its tag already exists, the run leaves a warning and makes no draft.
+the draft alone. If the version is already published, or its tag already exists, the
+run leaves a warning and makes no draft.
 
 Publishing the draft creates the version tag at the draft's commit. Before publishing,
 check that the build on the draft is the one Apple approved, since a release candidate
