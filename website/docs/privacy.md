@@ -10,18 +10,18 @@ described under [Support Requests](#support-requests).
 ## Location
 
 Compasslet asks for location access while you use it. On iPhone, location shows your
-coordinates, elevation and nearest city while the app is visible. The compass heading
-comes from the phone's compass sensor and does not need location access. While the Live
-Activity runs or Compasslet is open on CarPlay, location gives your travel direction,
-including while another app is visible. This starts when you open Compasslet on CarPlay, or
-when you start the Live Activity in the Compasslet app, from Shortcuts or with Siri. It ends when you tap or run End Live
+coordinates, elevation and nearest city while the app is visible. The compass heading comes from
+the phone's compass sensor and does not need location access. While the Live Activity runs or
+Compasslet is open on CarPlay, location gives your travel direction, including while another app
+is visible. This starts when you open Compasslet on CarPlay, or when you start the Live Activity
+in the Compasslet app, from Shortcuts or with Siri. It ends when you tap or run End Live
 Activity, a minute after CarPlay disconnects (you can choose a longer time, or Never, in
-Compasslet's Settings › Live Activity › Auto-Stop), after the Start Live Activity action's
-Wait Time (15 minutes unless you choose a shorter time on the action in the Shortcuts app) when
-it starts from Shortcuts or Siri and CarPlay isn't connected, when location access or Precise
-Location is turned off, or after 8 hours. Dismissing the Live Activity stops location
-use unless Compasslet is connected on CarPlay, where travel direction continues until CarPlay
-disconnects or you end it.
+Compasslet's Settings › Live Activity › Auto-Stop), after the Start Live Activity action's Wait
+Time (15 minutes unless you choose a shorter time on the action in the Shortcuts app) when it
+starts from Shortcuts or Siri and CarPlay isn't connected, when location access or Precise
+Location is turned off, or after 8 hours. Dismissing the Live Activity stops location use unless
+Compasslet is connected on CarPlay, where travel direction continues until a minute after
+CarPlay disconnects, or until you end it.
 
 Apart from the nearest-city lookup below, location is used only on your device as it
 arrives. Compasslet does not save location or route history. The Live Activity shows
