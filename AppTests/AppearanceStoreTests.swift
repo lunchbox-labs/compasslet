@@ -828,11 +828,11 @@ struct AppearanceStoreTests {
     let defaults = try #require(UserDefaults(suiteName: name))
     defer { defaults.removePersistentDomain(forName: name) }
     defaults.set("2× display · 300×300 pt thumbnail · dark style", forKey: "carPlayDisplaySummary")
-    let settings = Data(#"{"refreshRate":15,"autoStop":300}"#.utf8)
-    defaults.set(settings, forKey: "liveActivitySettings")
+    // The welcome tour's completion is saved beside it.
+    defaults.set(true, forKey: OnboardingState.tourCompletedKey)
     WithdrawnCarPlayDisplaySummary.remove(from: defaults)
     #expect(defaults.object(forKey: "carPlayDisplaySummary") == nil)
-    #expect(defaults.data(forKey: "liveActivitySettings") == settings)
+    #expect(defaults.bool(forKey: OnboardingState.tourCompletedKey))
   }
 }
 

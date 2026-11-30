@@ -10,7 +10,6 @@ struct CompassApp: App {
   init() {
     // Without a datastore, the Live Activity button tip never shows; the app works without it.
     try? Tips.configure()
-    WithdrawnCarPlayDisplaySummary.remove()
   }
 
   var body: some Scene {
@@ -20,12 +19,16 @@ struct CompassApp: App {
         // Switches stay system green unless tinted. The Settings sheet repeats both modifiers,
         // so it follows them while it's open.
         .tint(Color.accentColor)
+        .onAppear { WithdrawnCarPlayDisplaySummary.remove() }
     }
   }
 }
 
 /// The summary of the car's CarPlay screen that earlier versions saved on each connection, for
-/// a Settings row since removed. Nothing reads it, so each launch deletes what they left.
+/// a Settings row removed before version 1.0. Nothing reads it, so the app deletes what they
+/// left when its phone screen appears or CarPlay connects. It doesn't do so at launch: iOS can
+/// launch the app before the first unlock since a restart, when saved values can't be read or
+/// changed.
 enum WithdrawnCarPlayDisplaySummary {
   static func remove(from defaults: UserDefaults = .standard) {
     defaults.removeObject(forKey: "carPlayDisplaySummary")
