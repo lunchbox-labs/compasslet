@@ -200,8 +200,8 @@ not-in-use wait is released only after the activity has ended.
 
 `suppressed` is set when a drive is ended while the CarPlay scene is active, so the same
 activation doesn't restart it. It clears when the scene resigns or disconnects. Whenever
-setup is `ready` and no drive runs, CarPlay shows "Live Activity ended. Reopen on CarPlay to start
-it." (`CarPlayPresentation.swift:27`), whether the drive was ended, suppressed or never
+setup is `ready` and no drive runs, CarPlay shows "Reopen Compasslet on CarPlay to show your
+direction." (`CarPlayPresentation.swift:27`), whether the drive was ended, suppressed or never
 started. A new drive starts on the next scene activation, the phone's Live Activity button or
 the Start intent; permission returning alone never starts one.
 

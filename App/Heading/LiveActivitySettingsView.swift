@@ -14,7 +14,7 @@ struct LiveActivitySettingsView: View {
         Text("Update Frequency")
       } footer: {
         Text(
-          "How often, at most, the Live Activity gets a new direction. iOS doesn’t always show each update on the Lock Screen or CarPlay right away."
+          "How often, at most, the Live Activity gets a new direction. iOS doesn’t always show each update right away."
         )
       }
       Section {
