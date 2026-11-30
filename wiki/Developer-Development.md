@@ -55,6 +55,11 @@ container. The suite stays because moving to standard defaults would need a one-
 saved settings. The extension's App Group entitlement is unused but kept, since dropping it is a
 provisioning change best made alongside another entitlements change.
 
+Earlier versions also saved a summary of the car's CarPlay screen that nothing read, in the app's
+standard defaults. The app deletes it when its phone screen appears or its CarPlay scene connects,
+not at launch, because iOS can launch the app before the first unlock after a restart, when saved
+values can't be read or changed.
+
 ## CompassCore
 
 CompassCore contains angle normalization, sample validation, freshness checks and

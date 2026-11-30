@@ -130,32 +130,3 @@ final class CarPlayCompassTemplate {
     context.restoreGState()
   }
 }
-
-/// The display scale and thumbnail limit the car reported, shown in the phone's diagnostics.
-@MainActor
-enum CarPlayDisplayInfo {
-  static let key = "carPlayDisplaySummary"
-
-  static func summary(for traits: UITraitCollection) -> String {
-    let maximum = CPThumbnailImage.maximumImageSize(forAspectRatio: 1)
-    let style =
-      switch traits.userInterfaceStyle {
-      case .dark: "dark"
-      case .light: "light"
-      default: "unspecified"
-      }
-    let scale = traits.displayScale
-    // Whole scales read as "2"; fractional ones keep their digits, independent of locale.
-    let scaleText = scale == scale.rounded() ? String(Int(scale)) : String(Double(scale))
-    return "\(scaleText)× display · "
-      + "\(Int(maximum.width))×\(Int(maximum.height)) pt thumbnail · \(style) style"
-  }
-
-  static func record(_ traits: UITraitCollection, defaults: UserDefaults = .standard) {
-    defaults.set(summary(for: traits), forKey: key)
-  }
-
-  static func recorded(defaults: UserDefaults = .standard) -> String? {
-    defaults.string(forKey: key)
-  }
-}

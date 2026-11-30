@@ -22,7 +22,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     coordinator.carPlayConnected()
     bridge = CarPlayLifecycleBridge(drive: coordinator)
     self.interfaceController = interfaceController
-    CarPlayDisplayInfo.record(interfaceController.carTraitCollection)
+    WithdrawnCarPlayDisplaySummary.remove()
     let screen = CarPlayCompassTemplate()
     compass = screen
     styleCheck?.resign()

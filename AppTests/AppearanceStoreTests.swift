@@ -820,6 +820,20 @@ struct AppearanceStoreTests {
     _ = LiveActivitySettingsStore(defaults: defaults)
     #expect(defaults.data(forKey: "liveActivitySettings") == current)
   }
+
+  /// Earlier versions saved a summary of the car's CarPlay screen that nothing reads any more.
+  /// Removing it deletes that value and leaves the other saved values as they are.
+  @Test func withdrawnCarPlayDisplaySummaryIsDeleted() throws {
+    let name = "withdrawn-carplay-display-summary-tests-\(UUID())"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    defaults.set("2× display · 300×300 pt thumbnail · dark style", forKey: "carPlayDisplaySummary")
+    // The welcome tour's completion is saved beside it.
+    defaults.set(true, forKey: OnboardingState.tourCompletedKey)
+    WithdrawnCarPlayDisplaySummary.remove(from: defaults)
+    #expect(defaults.object(forKey: "carPlayDisplaySummary") == nil)
+    #expect(defaults.bool(forKey: OnboardingState.tourCompletedKey))
+  }
 }
 
 /// Lays `view` out every 10 ms until `condition` holds or `timeout` passes.

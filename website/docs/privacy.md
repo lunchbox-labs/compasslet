@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated November 29, 2026_
+_Last updated November 30, 2026_
 
 The Compasslet app does not collect personal information. It has no account,
 advertising, analytics or tracking, and the app sends no data to Lunchbox Labs. Lunchbox
@@ -40,9 +40,11 @@ receive it.
 
 ## Settings and Diagnostics
 
-Your display and Live Activity choices, and a summary of your car's CarPlay screen (its
-display scale, image size limit and light or dark appearance), are stored on your device.
-They are included in your device backups and deleted when you delete the app.
+Your display and Live Activity choices are stored on your device. Version 1.0 of
+Compasslet also stores a summary of your car's CarPlay screen (its display scale, image
+size limit and light or dark appearance). Both are included in your device backups and
+deleted when you delete the app. Later versions do not store the summary, and delete it
+the first time you open Compasslet after updating.
 
 Debug Mode is off unless you turn it on. While it is on, Compasslet records timing
 events, with dates and times, for the Live Activity and CarPlay display on your device.
