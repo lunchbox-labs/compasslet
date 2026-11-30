@@ -25,8 +25,17 @@ submit it separately in App Store Connect.
 
 ## GitHub Releases and screenshots
 
-After Apple approves a version, create its version tag and GitHub Release by hand.
-Create the release as a draft against the approved version's commit.
+A successful release candidate run also creates its version's draft GitHub Release,
+or updates it if one exists. The draft is named for the version (for example `v1.1.0`),
+targets the uploaded commit and has release notes generated since the latest published
+release, ending with the build number and short commit. Each later release candidate
+for the same version moves the draft to its own commit and regenerates the notes,
+replacing any edits. Test builds leave the draft alone. If the version is already
+published, or its tag already exists, the run leaves a warning and makes no draft.
+
+Publishing the draft creates the version tag at the draft's commit. Before publishing,
+check that the build on the draft is the one Apple approved, since a release candidate
+uploaded after the submitted one moves the draft.
 
 To include screenshots:
 

@@ -1,8 +1,8 @@
 name: Publish
 run-name: Publish ${{ inputs.release_candidate && 'release candidate' || 'test build' }}
 on:
-  # Run by hand from main. Releases and tags are made by hand after Apple approves a version,
-  # and never start an upload.
+  # Run by hand from main. A release candidate also creates or updates its version's draft
+  # GitHub Release; publishing that release (which creates the tag) never starts an upload.
   workflow_dispatch:
     inputs:
       release_candidate:
@@ -72,3 +72,27 @@ jobs:
           ASC_API_ISSUER_ID: ${{ vars.ASC_API_ISSUER_ID }}
           ASC_METADATA_API_PRIVATE_KEY_BASE64: ${{ secrets.ASC_METADATA_API_PRIVATE_KEY_BASE64 }}
         run: python3 scripts/metadata_sync.py
+  release-draft:
+    needs: publish
+    if: >-
+      needs.publish.result == 'success' && inputs.release_candidate &&
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # Only this job can write releases; the signing job keeps a read-only token.
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.publish.outputs.source_sha }}
+          sparse-checkout: scripts/release_draft.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Create or update the version's draft release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RELEASE_MARKETING_VERSION: ${{ needs.publish.outputs.marketing_version }}
+          RELEASE_BUILD_NUMBER: ${{ needs.publish.outputs.build_number }}
+          RELEASE_SOURCE_SHA: ${{ needs.publish.outputs.source_sha }}
+        run: python3 scripts/release_draft.py
