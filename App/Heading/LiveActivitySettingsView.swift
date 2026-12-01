@@ -117,7 +117,7 @@ struct LiveActivitySettingsView: View {
       }
     } footer: {
       Text(
-        "Helps tell when you’re driving, so Auto-Stop can end the Live Activity sooner. Motion activity isn’t saved."
+        "Helps tell when you’re driving, so Auto-Stop can better judge when to end the Live Activity. Motion activity isn’t saved."
       )
     }
   }
