@@ -14,7 +14,7 @@ struct AppearanceSettingsView: View {
       } header: {
         Text("Surfaces")
       } footer: {
-        Text("Fullscreen CarPlay uses the system’s layout and text sizes.")
+        Text("Compasslet on CarPlay doesn’t use these settings.")
       }
     }
     .navigationTitle("Appearance")
@@ -62,9 +62,7 @@ struct AppearanceDetailView: View {
               set: { follow in store.update { $0.setUsesGlobal(follow, for: surface) } }
             ))
         } footer: {
-          Text(
-            "Turning on replaces custom settings with global settings."
-          )
+          Text("Turning this on replaces custom settings with Global Appearance.")
         }
       }
       Section("Example") {

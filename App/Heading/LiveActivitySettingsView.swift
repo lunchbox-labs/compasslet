@@ -83,7 +83,7 @@ struct LiveActivitySettingsView: View {
       }
     } footer: {
       Text(
-        "Tells a stop at a light from walking away from the car, so the Live Activity ends soon after you leave. Motion activity isn’t saved."
+        "Tells a stop at a light from walking away from the car, so the Live Activity can end soon after you leave. Motion activity isn’t saved."
       )
     }
   }
