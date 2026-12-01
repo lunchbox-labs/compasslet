@@ -32,12 +32,25 @@ and after the Start Live Activity action's Wait Time, 15 minutes by default, whe
 Live Activity from Shortcuts or Siri unless Compasslet sees CarPlay (change this on the action
 in the Shortcuts app; see [Start Live Activity Wait Time](#start-live-activity-wait-time)).
 Without Compasslet open on CarPlay, it sees CarPlay only when your iPhone reports its audio
-going there, which iOS may not do while nothing plays, so a parked start from a CarPlay
-automation gets the full wait. While the Live Activity runs without CarPlay, the compass
+going there, which iOS may not do while nothing plays. So the Live Activity also keeps running
+[while you drive](#while-you-drive), and a parked start from a CarPlay automation gets the full
+wait. While the Live Activity runs without CarPlay, the compass
 screen's stop button ends it. Dismissing the Live Activity stops location use unless Compasslet
 is connected on CarPlay. To show it again, tap Start Live Activity in Compasslet or run the
 Start Live Activity shortcut. If it ended rather than being dismissed, opening Compasslet on
 CarPlay starts it again.
+
+### While You Drive
+
+When Compasslet doesn't see CarPlay, driving keeps the Live Activity running. Each time your
+iPhone's location shows you moving faster than about 10 mph (16 km/h), the Wait Time or
+Auto-Stop time starts again, so the Live Activity ends only once that time passes with neither
+CarPlay nor driving. A stop shorter than that time, as at a traffic light with Auto-Stop at
+1 Minute, doesn't end it. Choose a longer Auto-Stop time if your stops are longer.
+
+Compasslet can't tell a car from a train, a bus or a fast bicycle by speed, so the Live
+Activity keeps running on those too. Tap or run End Live Activity to end it. Driving doesn't
+start a Live Activity, and it doesn't keep one you dismissed.
 
 ### Live Activity Settings
 
@@ -47,13 +60,14 @@ In Compasslet's Settings › Live Activity:
   Every Second (the default), Every 5 Seconds or Every 15 Seconds. iOS doesn't always show
   each update right away.
 - **Auto-Stop** sets how long the Live Activity continues after CarPlay disconnects: 1 Minute
-  (the default), 5 Minutes, 15 Minutes or Never. Until it ends, Compasslet keeps using your
-  location. This uses more battery. Live Activities always end automatically after 8 hours. If
-  you dismissed the Live Activity, or it couldn't start, Compasslet stops using your location a
+  (the default), 5 Minutes, 15 Minutes or Never. If you keep driving, the time starts once you
+  stop. Until it ends, Compasslet keeps using your location. This uses more battery. Live
+  Activities always end automatically after 8 hours. If you dismissed the Live Activity, or it
+  couldn't start, Compasslet stops using your location a
   minute after CarPlay disconnects whatever Auto-Stop is set to, and a Live Activity started
   from Shortcuts or Siri away from the car still ends after the Start Live Activity action's
-  Wait Time unless CarPlay connects. The same goes for a Live Activity started again away from
-  the car from Shortcuts or Siri.
+  Wait Time unless you drive or CarPlay connects. The same goes for a Live Activity started
+  again away from the car from Shortcuts or Siri.
 
 ### Start Live Activity Wait Time
 
@@ -61,5 +75,6 @@ Compasslet's Start Live Activity action in the Shortcuts app has a Wait Time opt
 a Live Activity it starts waits for Compasslet to find CarPlay before it ends. Choose 1 minute,
 5 minutes or 15 minutes (the default) on the action itself, so each shortcut or automation can
 have its own. Shortcuts made before the option existed, and asking Siri, use 15 minutes.
-Opening Compasslet on CarPlay keeps the Live Activity running. Until it ends, Compasslet keeps
-using your location, which uses more battery.
+Opening Compasslet on CarPlay keeps the Live Activity running, and [driving](#while-you-drive)
+starts the wait again. Until it ends, Compasslet keeps using your location, which uses more
+battery.

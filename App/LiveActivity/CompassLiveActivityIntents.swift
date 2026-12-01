@@ -5,12 +5,12 @@ import CompassCore
 /// Activity intent can start a Live Activity there. When In Use location may not start in the
 /// background, so if location reports that the app isn't in use, or no reading arrives, the
 /// intent asks to continue in the foreground and starts again there. Without CarPlay, the
-/// drive ends after the shortcut's Wait Time.
+/// drive ends once the shortcut's Wait Time passes without driving.
 struct StartLiveActivityIntent: LiveActivityIntent {
   static var title: LocalizedStringResource { "Start Live Activity" }
   static var description: IntentDescription? {
     IntentDescription(
-      "Starts the Compasslet Live Activity for CarPlay. If CarPlay doesn’t connect, it ends after the Wait Time you choose here, 15 minutes by default. Once CarPlay disconnects, it ends after the Auto-Stop time in Compasslet’s Settings, a minute by default."
+      "Starts the Compasslet Live Activity for CarPlay. If CarPlay doesn’t connect, it keeps running while you drive and ends after the Wait Time you choose here, 15 minutes by default. Once CarPlay disconnects, it keeps running while you drive and ends after the Auto-Stop time in Compasslet’s Settings, a minute by default."
     )
   }
   static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
@@ -20,7 +20,7 @@ struct StartLiveActivityIntent: LiveActivityIntent {
   /// literal, as the App Intents metadata needs, and matches `ShortcutCarWait.standard`.
   @Parameter(
     title: "Wait Time",
-    description: "How long the Live Activity waits for CarPlay before it ends.",
+    description: "How long the Live Activity waits for CarPlay or driving before it ends.",
     default: .fifteenMinutes)
   var carWait: ShortcutCarWait
 
@@ -47,9 +47,9 @@ struct StartLiveActivityIntent: LiveActivityIntent {
 }
 
 /// How long a Live Activity started from the Start shortcut away from the car waits for CarPlay
-/// or car audio before it ends. Raw values are stored in users' shortcuts, so they stay as they
-/// are. There is no unlimited wait, so a drive that the car never joins doesn't keep using
-/// location in the background without CarPlay
+/// or car audio, or for driving, before it ends. Raw values are stored in users' shortcuts, so
+/// they stay as they are. There is no unlimited wait, so a drive that the car never joins doesn't
+/// keep using location in the background without CarPlay or driving
 /// ([#334](https://github.com/lunchbox-labs/compasslet/issues/334)).
 enum ShortcutCarWait: String, AppEnum, CaseIterable {
   case oneMinute
@@ -133,7 +133,7 @@ enum LiveActivityShortcut {
   enum StartOutcome: Equatable {
     case alreadyRunning, openWhenParked, unavailable, needsPreciseLocation, couldNotStart
     /// Started away from the car, so the drive ends after this many seconds unless CarPlay
-    /// connects.
+    /// connects or driving starts the wait again.
     case startedWithoutCarPlay(TimeInterval)
     case started
   }
@@ -199,10 +199,13 @@ extension LiveActivityShortcut.StartOutcome {
       "The Live Activity couldn’t start. Make sure Live Activities are allowed for Compasslet in the Settings app."
     case .startedWithoutCarPlay(let wait):
       switch ShortcutCarWait.allCases.first(where: { $0.delay == wait }) {
-      case .oneMinute: "Live Activity started. It ends in a minute unless CarPlay connects."
-      case .fiveMinutes: "Live Activity started. It ends in 5 minutes unless CarPlay connects."
-      case .fifteenMinutes: "Live Activity started. It ends in 15 minutes unless CarPlay connects."
-      case nil: "Live Activity started. It ends soon unless CarPlay connects."
+      case .oneMinute:
+        "Live Activity started. It ends in a minute unless you drive or CarPlay connects."
+      case .fiveMinutes:
+        "Live Activity started. It ends in 5 minutes unless you drive or CarPlay connects."
+      case .fifteenMinutes:
+        "Live Activity started. It ends in 15 minutes unless you drive or CarPlay connects."
+      case nil: "Live Activity started. It ends soon unless you drive or CarPlay connects."
       }
     case .started: "Live Activity started."
     }
