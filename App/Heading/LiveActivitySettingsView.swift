@@ -5,14 +5,28 @@ import UIKit
 /// How often a drive updates its Live Activity, when the drive ends on its own after the car
 /// leaves, and whether it reads motion activity to tell.
 struct LiveActivitySettingsView: View {
-  var store: LiveActivitySettingsStore = .shared
-  var motion: any MotionActivitySensor = DeviceMotionActivitySensor.shared
+  let store: LiveActivitySettingsStore
+  let motion: any MotionActivitySensor
   /// Motion & Fitness access as last read after asking for it or returning to the app. Until
   /// then the view reads it from the sensor.
   @State private var answeredMotionAccess: MotionAuthorization?
   /// Whether access is being asked for, so the system's prompt may be showing.
   @State private var isAskingForMotionAccess = false
+  /// Whether the popover that explains when the Auto-Stop time starts is showing.
+  @State private var showingAutoStopInfo: Bool
   @Environment(\.scenePhase) private var scenePhase
+
+  /// `showingAutoStopInfo` opens the screen with the Auto-Stop popover showing, as for a
+  /// screenshot.
+  init(
+    store: LiveActivitySettingsStore = .shared,
+    motion: any MotionActivitySensor = DeviceMotionActivitySensor.shared,
+    showingAutoStopInfo: Bool = false
+  ) {
+    self.store = store
+    self.motion = motion
+    _showingAutoStopInfo = State(initialValue: showingAutoStopInfo)
+  }
 
   private var motionAccess: MotionAuthorization { answeredMotionAccess ?? motion.authorization }
 
@@ -30,10 +44,31 @@ struct LiveActivitySettingsView: View {
       Section {
         choices(LiveActivityAutoStop.allCases, keyPath: \.autoStop, title: \.title)
       } header: {
-        Text("Auto-Stop")
+        HStack {
+          Text("Auto-Stop")
+          Spacer()
+          Button {
+            showingAutoStopInfo = true
+          } label: {
+            Image(systemName: "info.circle")
+              .frame(minWidth: 44, minHeight: 44)
+              .contentShape(Rectangle())
+          }
+          .foregroundStyle(.tint)
+          .accessibilityLabel("About Auto-Stop")
+          .popover(isPresented: $showingAutoStopInfo) {
+            Text(
+              "The time starts once CarPlay disconnects and you stop or slow to a crawl, and starts over whenever you drive again. Choose a longer time if the Live Activity ends in heavy traffic or at long stops."
+            )
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: 320)
+            .padding()
+            .presentationCompactAdaptation(.popover)
+          }
+        }
       } footer: {
         Text(
-          "How long the Live Activity keeps going after CarPlay disconnects and you stop driving. Uses location, and more battery, until it ends. 8 hours is the longest iOS allows a Live Activity."
+          "How long the Live Activity keeps going after CarPlay disconnects. Uses location, and more battery, until it ends. 8 hours is the longest iOS allows a Live Activity."
         )
       }
       if motion.isAvailable { motionDetection }
