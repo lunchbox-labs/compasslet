@@ -5,16 +5,27 @@ import UIKit
 /// How often a drive updates its Live Activity, when the drive ends on its own after the car
 /// leaves, and whether it reads motion activity to tell.
 struct LiveActivitySettingsView: View {
-  var store: LiveActivitySettingsStore = .shared
-  var motion: any MotionActivitySensor = DeviceMotionActivitySensor.shared
+  let store: LiveActivitySettingsStore
+  let motion: any MotionActivitySensor
   /// Motion & Fitness access as last read after asking for it or returning to the app. Until
   /// then the view reads it from the sensor.
   @State private var answeredMotionAccess: MotionAuthorization?
   /// Whether access is being asked for, so the system's prompt may be showing.
   @State private var isAskingForMotionAccess = false
   /// Whether the alert that confirms Auto-Stop at Never is showing.
-  @State var confirmingNever = false
+  @State private var confirmingNever: Bool
   @Environment(\.scenePhase) private var scenePhase
+
+  /// `confirmingNever` opens the screen with the alert showing, as for a screenshot.
+  init(
+    store: LiveActivitySettingsStore = .shared,
+    motion: any MotionActivitySensor = DeviceMotionActivitySensor.shared,
+    confirmingNever: Bool = false
+  ) {
+    self.store = store
+    self.motion = motion
+    _confirmingNever = State(initialValue: confirmingNever)
+  }
 
   private var motionAccess: MotionAuthorization { answeredMotionAccess ?? motion.authorization }
 
