@@ -14,7 +14,7 @@ struct AppearanceSettingsView: View {
       } header: {
         Text("Surfaces")
       } footer: {
-        Text("Compasslet on CarPlay doesn’t use these settings.")
+        Text("The Compasslet app on CarPlay doesn’t use these settings.")
       }
     }
     .navigationTitle("Appearance")
