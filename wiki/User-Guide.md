@@ -46,7 +46,8 @@ When Compasslet doesn't see CarPlay, driving keeps the Live Activity running. Ea
 iPhone's location shows you moving faster than about 10 mph (16 km/h), the Wait Time or
 Auto-Stop time starts again, so the Live Activity ends only once that time passes with neither
 CarPlay nor driving. A stop shorter than that time, as at a traffic light with Auto-Stop at
-1 Minute, doesn't end it. Choose a longer Auto-Stop time if your stops are longer.
+1 Minute, doesn't end it. Choose a longer Auto-Stop time if your stops are longer. Slow traffic
+and places without a good location signal, such as a tunnel, count as a stop.
 
 Compasslet can't tell a car from a train, a bus or a fast bicycle by speed, so the Live
 Activity keeps running on those too. Tap or run End Live Activity to end it. Driving doesn't
@@ -76,5 +77,6 @@ a Live Activity it starts waits for Compasslet to find CarPlay before it ends. C
 5 minutes or 15 minutes (the default) on the action itself, so each shortcut or automation can
 have its own. Shortcuts made before the option existed, and asking Siri, use 15 minutes.
 Opening Compasslet on CarPlay keeps the Live Activity running, and [driving](#while-you-drive)
-starts the wait again. Until it ends, Compasslet keeps using your location, which uses more
-battery.
+starts the wait again. A shorter Wait Time ends the Live Activity sooner after you park, and
+also at any stop longer than it. Until it ends, Compasslet keeps using your location, which
+uses more battery.

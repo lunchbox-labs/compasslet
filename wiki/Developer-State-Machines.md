@@ -554,8 +554,8 @@ stateDiagram-v2
 
 `LiveActivityShortcut.start` asks for the shortcut's `carWait` on both of its starts.
 `LiveActivityShortcut.outcome(of:)` answers `startedWithoutCarPlay` with the drive's wait
-(`DriveSessionController.carWaitDelay`), whose dialog says the drive ends in that time unless
-you drive or CarPlay connects, only while the drive awaits the car
+(`DriveSessionController.carWaitDelay`), whose dialog says the drive ends after that time
+without driving unless CarPlay connects, only while the drive awaits the car
 (`DriveSessionController.isAwaitingTheCar`, true for `awaited`), read when the run ends rather
 than from the connection flags, since the car can come or go during the run. A new drive started
 away from the car starts `awaited`, and a kept drive whose Live Activity the intent starts again

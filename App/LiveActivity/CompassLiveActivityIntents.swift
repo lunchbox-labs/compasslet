@@ -10,7 +10,7 @@ struct StartLiveActivityIntent: LiveActivityIntent {
   static var title: LocalizedStringResource { "Start Live Activity" }
   static var description: IntentDescription? {
     IntentDescription(
-      "Starts the Compasslet Live Activity for CarPlay. If CarPlay doesn’t connect, it keeps running while you drive and ends after the Wait Time you choose here, 15 minutes by default. Once CarPlay disconnects, it keeps running while you drive and ends after the Auto-Stop time in Compasslet’s Settings, a minute by default."
+      "Starts the Compasslet Live Activity for CarPlay. If CarPlay doesn’t connect, it ends once you haven’t driven for the Wait Time you choose here, 15 minutes by default. Once CarPlay disconnects, it ends once you haven’t driven for the Auto-Stop time in Compasslet’s Settings, a minute by default."
     )
   }
   static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
@@ -20,7 +20,8 @@ struct StartLiveActivityIntent: LiveActivityIntent {
   /// literal, as the App Intents metadata needs, and matches `ShortcutCarWait.standard`.
   @Parameter(
     title: "Wait Time",
-    description: "How long the Live Activity waits for CarPlay or driving before it ends.",
+    description:
+      "How long the Live Activity keeps running without CarPlay or driving before it ends.",
     default: .fifteenMinutes)
   var carWait: ShortcutCarWait
 
@@ -200,12 +201,13 @@ extension LiveActivityShortcut.StartOutcome {
     case .startedWithoutCarPlay(let wait):
       switch ShortcutCarWait.allCases.first(where: { $0.delay == wait }) {
       case .oneMinute:
-        "Live Activity started. It ends in a minute unless you drive or CarPlay connects."
+        "Live Activity started. It ends after a minute without driving unless CarPlay connects."
       case .fiveMinutes:
-        "Live Activity started. It ends in 5 minutes unless you drive or CarPlay connects."
+        "Live Activity started. It ends after 5 minutes without driving unless CarPlay connects."
       case .fifteenMinutes:
-        "Live Activity started. It ends in 15 minutes unless you drive or CarPlay connects."
-      case nil: "Live Activity started. It ends soon unless you drive or CarPlay connects."
+        "Live Activity started. It ends after 15 minutes without driving unless CarPlay connects."
+      case nil:
+        "Live Activity started. It ends soon after you stop driving unless CarPlay connects."
       }
     case .started: "Live Activity started."
     }

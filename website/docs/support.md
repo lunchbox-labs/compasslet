@@ -39,7 +39,8 @@ The same actions are in the Shortcuts app, and you can ask Siri to "Start Compas
 Activity". Starting it from Shortcuts or Siri usually doesn't open Compasslet, and it ends
 after the Start Live Activity action's Wait Time, 15 minutes by default, if Compasslet doesn't
 find CarPlay and you aren't driving. You can change the Wait Time on the action in the
-Shortcuts app.
+Shortcuts app. Travelling faster than about 10 mph (16 km/h) by other means, such as a train or
+bus, also keeps it running. Tap the stop button or run End Live Activity to end it.
 
 ## Trouble with CarPlay?
 
