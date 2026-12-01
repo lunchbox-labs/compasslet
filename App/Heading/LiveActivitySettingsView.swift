@@ -57,13 +57,11 @@ struct LiveActivitySettingsView: View {
           .foregroundStyle(.tint)
           .accessibilityLabel("About Auto-Stop")
           .popover(isPresented: $showingAutoStopInfo) {
-            // Scrolls at the largest text sizes, where the text is taller than the screen.
-            ScrollView {
-              Text(
-                "The time starts once CarPlay disconnects and you stop or slow to a crawl, and starts over whenever you drive again. Choose a longer time if the Live Activity ends in heavy traffic or at long stops."
-              )
-              .fixedSize(horizontal: false, vertical: true)
-              .padding()
+            // Fits the text exactly, and scrolls only at the largest text sizes, where it is
+            // taller than the room the popover has.
+            ViewThatFits(in: .vertical) {
+              autoStopInfo
+              ScrollView { autoStopInfo }
             }
             .frame(maxWidth: 320)
             .presentationCompactAdaptation(.popover)
@@ -87,6 +85,14 @@ struct LiveActivitySettingsView: View {
         answeredMotionAccess = motion.authorization
       }
     }
+  }
+
+  private var autoStopInfo: some View {
+    Text(
+      "The time starts once CarPlay disconnects and you stop or slow to a crawl, and starts over whenever you drive again. Choose a longer time if the Live Activity ends in heavy traffic or at long stops."
+    )
+    .fixedSize(horizontal: false, vertical: true)
+    .padding()
   }
 
   private var motionDetection: some View {
