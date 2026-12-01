@@ -116,15 +116,9 @@ struct LiveActivitySettingsView: View {
         }
       }
     } footer: {
-      if store.preferences.autoStop == .never {
-        Text(
-          "Tells a stop at a light from walking away from the car. With Auto-Stop at Never, it doesn’t end the Live Activity. Motion activity isn’t saved."
-        )
-      } else {
-        Text(
-          "Tells a stop at a light from walking away from the car, so the Live Activity can end soon after you leave. Motion activity isn’t saved."
-        )
-      }
+      Text(
+        "Helps tell when you’re driving, so Auto-Stop can end the Live Activity sooner. Motion activity isn’t saved."
+      )
     }
   }
 
