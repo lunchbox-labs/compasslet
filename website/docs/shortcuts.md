@@ -77,8 +77,10 @@ it needs to.
   Live Activity sooner after you park, and also at any stop longer than it.
 - If something played through the car and then stopped, Compasslet may count CarPlay as
   disconnected, and the Auto-Stop time, a minute unless you change it, applies in place of the
-  Wait Time. If the Live Activity ends at long stops, choose a longer Auto-Stop time in
-  Compasslet's Settings › Live Activity › Auto-Stop.
+  Wait Time. If the Live Activity ends at long stops, turn on Motion Detection in
+  Compasslet's Settings › Live Activity, which keeps it running through a stop of at least
+  5 minutes while you're in a vehicle and ends it about a minute after you walk away, or choose
+  a longer Auto-Stop time there.
 - Add the End Compass shortcut to end the Live Activity as soon as CarPlay disconnects.
   Without it, the Live Activity ends once the Auto-Stop time has passed after CarPlay
   disconnects, and stays on through brief disconnects. If Compasslet never found CarPlay, it
