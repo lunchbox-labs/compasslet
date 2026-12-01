@@ -1,10 +1,20 @@
 import CompassCore
 import SwiftUI
+import UIKit
 
-/// How often a drive updates its Live Activity, and when the drive ends on its own after the car
-/// leaves.
+/// How often a drive updates its Live Activity, when the drive ends on its own after the car
+/// leaves, and whether it reads motion activity to tell.
 struct LiveActivitySettingsView: View {
   var store: LiveActivitySettingsStore = .shared
+  var motion: any MotionActivitySensor = DeviceMotionActivitySensor.shared
+  /// Motion & Fitness access as last read after asking for it or returning to the app. Until
+  /// then the view reads it from the sensor.
+  @State private var answeredMotionAccess: MotionAuthorization?
+  /// Whether access is being asked for, so the system's prompt may be showing.
+  @State private var isAskingForMotionAccess = false
+  @Environment(\.scenePhase) private var scenePhase
+
+  private var motionAccess: MotionAuthorization { answeredMotionAccess ?? motion.authorization }
 
   var body: some View {
     Form {
@@ -26,9 +36,82 @@ struct LiveActivitySettingsView: View {
           "How long a Live Activity continues after CarPlay disconnects. If you keep driving, the time starts once you stop or slow to a crawl. Until it ends, Compasslet keeps using your location. This uses more battery. Live Activities always end automatically after 8 hours."
         )
       }
+      if motion.isAvailable { motionDetection }
     }
     .navigationTitle("Live Activity")
     .navigationBarTitleDisplayMode(.inline)
+    // Access can be undecided though the choice is on, as after a reset of the privacy settings.
+    .task { if store.preferences.motionDetection { await askForMotionAccess(announcing: false) } }
+    .onChange(of: scenePhase) { _, phase in
+      // Back from the Settings app, where access may have changed. The system's prompt makes the
+      // app inactive too, and its answer is read when the asking returns.
+      if phase == .active, !isAskingForMotionAccess {
+        answeredMotionAccess = motion.authorization
+      }
+    }
+  }
+
+  private var motionDetection: some View {
+    Section {
+      Toggle(
+        "Motion Detection",
+        isOn: Binding(
+          get: { store.preferences.motionDetection },
+          set: { isOn in
+            store.update { $0.motionDetection = isOn }
+            if isOn { Task { await askForMotionAccess(announcing: true) } }
+          }))
+      if store.preferences.motionDetection {
+        switch motionAccess {
+        case .denied:
+          Text(Self.motionAccessOff)
+          if let url = URL(string: UIApplication.openSettingsURLString) {
+            Link("Open Settings", destination: url).foregroundStyle(.tint)
+          }
+        case .restricted:
+          Text(Self.motionAccessRestricted)
+        case .notDetermined:
+          // Asked for and still undecided. While the system's prompt shows, nothing is said.
+          if answeredMotionAccess == .notDetermined, !isAskingForMotionAccess {
+            Text(Self.motionAccessUndecided)
+            Button("Allow Access") { Task { await askForMotionAccess(announcing: true) } }
+              .foregroundStyle(.tint)
+          }
+        case .authorized:
+          EmptyView()
+        }
+      }
+    } footer: {
+      Text(
+        "Uses your iPhone’s motion activity while the Live Activity runs to tell a stop at a light from walking away from the car. When Compasslet can’t find CarPlay, the Live Activity then ends about a minute after you walk away, whatever the Wait Time or Auto-Stop time, though Auto-Stop at Never still keeps it running after CarPlay disconnects. If you haven’t opened Compasslet on CarPlay, it also keeps running for at least 5 minutes at a stop, using your location until it ends. Motion activity isn’t saved."
+      )
+    }
+  }
+
+  // Motion & Fitness can also be off for the whole iPhone, so this doesn't say where.
+  private static let motionAccessOff = "Motion & Fitness access is off, so motion isn’t used."
+  private static let motionAccessRestricted =
+    "Motion & Fitness access is restricted on this iPhone, so motion isn’t used."
+  private static let motionAccessUndecided =
+    "Compasslet doesn’t have Motion & Fitness access yet, so motion isn’t used."
+
+  /// Asks for access while it is undecided. After the switch or Allow Access, it then tells
+  /// VoiceOver when motion still isn't used, since the row that says so appears away from the
+  /// control. Opening the screen says nothing, since the row is already there to read.
+  private func askForMotionAccess(announcing: Bool) async {
+    isAskingForMotionAccess = true
+    await motion.requestAuthorization()
+    isAskingForMotionAccess = false
+    let access = motion.authorization
+    answeredMotionAccess = access
+    guard announcing, store.preferences.motionDetection else { return }
+    switch access {
+    case .authorized: break
+    case .denied: AccessibilityNotification.Announcement(Self.motionAccessOff).post()
+    case .restricted: AccessibilityNotification.Announcement(Self.motionAccessRestricted).post()
+    case .notDetermined:
+      AccessibilityNotification.Announcement(Self.motionAccessUndecided).post()
+    }
   }
 
   /// One row per choice, with a checkmark on the selected one, as on the appearance editors.

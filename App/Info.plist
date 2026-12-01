@@ -10,6 +10,8 @@
 	<false/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Compasslet uses location for coordinates and elevation while the phone app is visible, and precise travel direction while the Live Activity is running or Compasslet is open on CarPlay, including while another app is visible. No location or route history is saved.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Compasslet uses motion activity while the Live Activity is running to tell a stop at a light from walking away from the car, so the Live Activity ends at the right time. Motion activity is not saved.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

@@ -234,6 +234,17 @@ final class ScreenshotTests: XCTestCase {
         $0.autoStop = .never
       }
     },
+    // Motion Detection on with access granted, and with access refused, which offers Settings.
+    Screen(name: "settings-live-activity-motion") {
+      ScreenshotTests.liveActivitySettings(motion: .authorized) { $0.motionDetection = true }
+    },
+    Screen(name: "settings-live-activity-motion-denied") {
+      ScreenshotTests.liveActivitySettings(motion: .denied) { $0.motionDetection = true }
+    },
+    // On, with access asked for and still undecided, which offers to ask again.
+    Screen(name: "settings-live-activity-motion-undecided") {
+      ScreenshotTests.liveActivitySettings { $0.motionDetection = true }
+    },
     Screen(name: "live-activity") { AnyView(LiveActivityScreen()) },
     Screen(name: "live-activity-hidden-time") { AnyView(LiveActivityScreen(mode: .hidden)) },
     Screen(name: "live-activity-elapsed-time") { AnyView(LiveActivityScreen(mode: .elapsed)) },
@@ -711,12 +722,18 @@ final class ScreenshotTests: XCTestCase {
   }
 
   /// The Live Activity settings with their own unsaved choices, standard unless `change` sets them.
+  /// The Live Activity settings, with a phone that reports motion activity so that the Motion
+  /// Detection section shows, which the simulator's own wouldn't.
   private static func liveActivitySettings(
+    motion access: MotionAuthorization = .notDetermined,
     _ change: (inout LiveActivityPreferences) -> Void = { _ in }
   ) -> AnyView {
     let store = LiveActivitySettingsStore(defaults: nil)
     store.update(change)
-    return AnyView(NavigationStack { LiveActivitySettingsView(store: store) })
+    let motion = TestMotionSensor(authorization: access)
+    // Asked for while undecided, access stays undecided, as while the system's prompt shows.
+    motion.answer = .notDetermined
+    return AnyView(NavigationStack { LiveActivitySettingsView(store: store, motion: motion) })
   }
 
   private static func editor(_ option: AppearanceOption) -> AnyView {

@@ -14,6 +14,8 @@ private final class FakeDrive: ShortcutDrive {
   var isAwaitingTheCar = true
   /// How long the drive waits for the car while it awaits it.
   var carWaitDelay: TimeInterval? = DriveSessionController.shortcutCarWait
+  /// Whether the drive reads motion activity.
+  var readsMotion = false
   /// The wait each start asked for.
   private(set) var startWaits: [TimeInterval] = []
   var hasLiveActivity = false
@@ -144,6 +146,18 @@ struct LiveActivityShortcutTests {
     let none = FakeDrive()
     none.carWaitDelay = nil
     #expect(await start(none) == .started)
+  }
+
+  /// Motion activity can end a drive sooner or later than its wait, so the shortcut doesn't state
+  /// the wait of a drive that reads it.
+  @Test func startDoesNotStateTheWaitOfADriveThatReadsMotion() async {
+    let reading = FakeDrive()
+    reading.readsMotion = true
+    #expect(await start(reading) == .startedWithoutCarPlayReadingMotion)
+    let withTheCar = FakeDrive()
+    withTheCar.readsMotion = true
+    withTheCar.isAwaitingTheCar = false
+    #expect(await start(withTheCar) == .started)
   }
 
   @Test func startSaysTheWaitOnlyWhileTheDriveAwaitsTheCar() async {

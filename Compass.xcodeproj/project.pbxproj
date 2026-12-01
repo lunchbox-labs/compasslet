@@ -11,6 +11,7 @@
 		F87D11B664E63E93889234D5 /* CarPlayStyleCheckTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D7730AAF853E5A41077AA89 /* CarPlayStyleCheckTests.swift */; };
 		25ADC9DE2475197810F86FB0 /* SetupStatusTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78E8F7DF1DA199233119AA4F /* SetupStatusTests.swift */; };
 		FA5DA1F36AFFCE5D7935FF2D /* ChangeSignal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CD6596854CBB7F7BF0A47AB /* ChangeSignal.swift */; };
+		CA4D10A0000000000000B002 /* DeviceMotionActivitySensor.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA4D10A0000000000000B001 /* DeviceMotionActivitySensor.swift */; };
 		605E0D7F022D50FF323D21AC /* SetupStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7CB47ABC0B5A97169BB792F /* SetupStatus.swift */; };
 		A5BEEE9D3A6E97EDC26FBCB5 /* OnboardingStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D91B4E0D371503B99ECD765 /* OnboardingStateTests.swift */; };
 		91541F5E1181E1B51374D9D6 /* LiveActivityShortcutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3C7D38FA0A3F689C02EB557 /* LiveActivityShortcutTests.swift */; };
@@ -57,6 +58,7 @@
 		A2E9E28E8B17D7E977664AEE /* CompassActivity.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 2D622E267E018877158D2019 /* CompassActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		B1F547E16C5F05867526333C /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C4A9F4F65AD120DB8AF53BA7 /* Foundation.framework */; };
 		B37CF85048BCC053467427CB /* DriveSessionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3323475E7B406064067E6C2 /* DriveSessionController.swift */; };
+		CA4D10A0000000000000B004 /* MotionActivitySensor.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA4D10A0000000000000B003 /* MotionActivitySensor.swift */; };
 		BDA9B299C2EB6FF52080780E /* AppearanceStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 477ECA488466B5E09ABBE0F2 /* AppearanceStoreTests.swift */; };
 		9A3C5E7F1B2D4F6081A3C5E8 /* RenderedPixels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A3C5E7F1B2D4F6081A3C5E7 /* RenderedPixels.swift */; };
 		5C4EE0A1D2B3C4D5E6F70811 /* ScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C4EE0A1D2B3C4D5E6F70812 /* ScreenshotTests.swift */; };
@@ -73,6 +75,7 @@
 		D3D406269FD2EB09BC9078EA /* TestCityLookup.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3BDA79B556A08714EDF3500 /* TestCityLookup.swift */; };
 		2586BCCCF047AB549733A3A2 /* TestDriveClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6563116BA415A63687413169 /* TestDriveClock.swift */; };
 		27356DB5F7FE4A1C1A28311D /* TestHeadingSensor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B53FB2795E98F224522CB97B /* TestHeadingSensor.swift */; };
+		CA4D10A0000000000000B006 /* TestMotionSensor.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA4D10A0000000000000B005 /* TestMotionSensor.swift */; };
 		3635C686B9290D3B8539D3E8 /* TestPhoneLocationSensor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A061CE984AAE3608A0D472A7 /* TestPhoneLocationSensor.swift */; };
 		D61BD6D5EACC562F41944873 /* TestTravelSensor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EEC7A512FB3977F69A0C138 /* TestTravelSensor.swift */; };
 /* End PBXBuildFile section */
@@ -113,6 +116,7 @@
 		1D7730AAF853E5A41077AA89 /* CarPlayStyleCheckTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarPlayStyleCheckTests.swift; sourceTree = "<group>"; };
 		78E8F7DF1DA199233119AA4F /* SetupStatusTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupStatusTests.swift; sourceTree = "<group>"; };
 		5CD6596854CBB7F7BF0A47AB /* ChangeSignal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChangeSignal.swift; sourceTree = "<group>"; };
+		CA4D10A0000000000000B001 /* DeviceMotionActivitySensor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceMotionActivitySensor.swift; sourceTree = "<group>"; };
 		E7CB47ABC0B5A97169BB792F /* SetupStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupStatus.swift; sourceTree = "<group>"; };
 		8D91B4E0D371503B99ECD765 /* OnboardingStateTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OnboardingStateTests.swift; sourceTree = "<group>"; };
 		E3C7D38FA0A3F689C02EB557 /* LiveActivityShortcutTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LiveActivityShortcutTests.swift; sourceTree = "<group>"; };
@@ -167,11 +171,13 @@
 		1E0F9AFACC772E161A0077E8 /* CompassActivityReading.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CompassActivityReading.swift; sourceTree = "<group>"; };
 		EDBFE6BCA6B17287C0474860 /* CompassApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CompassApp.swift; sourceTree = "<group>"; };
 		F3323475E7B406064067E6C2 /* DriveSessionController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriveSessionController.swift; sourceTree = "<group>"; };
+		CA4D10A0000000000000B003 /* MotionActivitySensor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionActivitySensor.swift; sourceTree = "<group>"; };
 		FD697ECCB09B35EE9223BFF1 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		409D58B597C4D8885E9D29AB /* TestActivityPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestActivityPresenter.swift; sourceTree = "<group>"; };
 		B3BDA79B556A08714EDF3500 /* TestCityLookup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestCityLookup.swift; sourceTree = "<group>"; };
 		6563116BA415A63687413169 /* TestDriveClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestDriveClock.swift; sourceTree = "<group>"; };
 		B53FB2795E98F224522CB97B /* TestHeadingSensor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestHeadingSensor.swift; sourceTree = "<group>"; };
+		CA4D10A0000000000000B005 /* TestMotionSensor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestMotionSensor.swift; sourceTree = "<group>"; };
 		A061CE984AAE3608A0D472A7 /* TestPhoneLocationSensor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestPhoneLocationSensor.swift; sourceTree = "<group>"; };
 		1EEC7A512FB3977F69A0C138 /* TestTravelSensor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestTravelSensor.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -257,7 +263,9 @@
 			children = (
 				CA4D10A0000000000000A001 /* CarAudioRouteMonitor.swift */,
 				5CD6596854CBB7F7BF0A47AB /* ChangeSignal.swift */,
+				CA4D10A0000000000000B001 /* DeviceMotionActivitySensor.swift */,
 				F3323475E7B406064067E6C2 /* DriveSessionController.swift */,
+				CA4D10A0000000000000B003 /* MotionActivitySensor.swift */,
 				E7CB47ABC0B5A97169BB792F /* SetupStatus.swift */,
 				4B8C91614F79675159741862 /* TravelLocationSensor.swift */,
 			);
@@ -360,6 +368,7 @@
 				B3BDA79B556A08714EDF3500 /* TestCityLookup.swift */,
 				6563116BA415A63687413169 /* TestDriveClock.swift */,
 				B53FB2795E98F224522CB97B /* TestHeadingSensor.swift */,
+				CA4D10A0000000000000B005 /* TestMotionSensor.swift */,
 				A061CE984AAE3608A0D472A7 /* TestPhoneLocationSensor.swift */,
 				1EEC7A512FB3977F69A0C138 /* TestTravelSensor.swift */,
 			);
@@ -561,6 +570,7 @@
 				D3D406269FD2EB09BC9078EA /* TestCityLookup.swift in Sources */,
 				2586BCCCF047AB549733A3A2 /* TestDriveClock.swift in Sources */,
 				27356DB5F7FE4A1C1A28311D /* TestHeadingSensor.swift in Sources */,
+				CA4D10A0000000000000B006 /* TestMotionSensor.swift in Sources */,
 				3635C686B9290D3B8539D3E8 /* TestPhoneLocationSensor.swift in Sources */,
 				D61BD6D5EACC562F41944873 /* TestTravelSensor.swift in Sources */,
 			);
@@ -590,8 +600,10 @@
 				7DAFBB08145E36C20B9711CD /* PhoneLocationController.swift in Sources */,
 				F48727869BD5AB3FA5D5F667 /* CompassSettingsView.swift in Sources */,
 				B37CF85048BCC053467427CB /* DriveSessionController.swift in Sources */,
+				CA4D10A0000000000000B004 /* MotionActivitySensor.swift in Sources */,
 				605E0D7F022D50FF323D21AC /* SetupStatus.swift in Sources */,
 				FA5DA1F36AFFCE5D7935FF2D /* ChangeSignal.swift in Sources */,
+				CA4D10A0000000000000B002 /* DeviceMotionActivitySensor.swift in Sources */,
 				CA4D10A0000000000000A002 /* CarAudioRouteMonitor.swift in Sources */,
 				35807C85FCA4AFD3E7A5EE80 /* CompassActivityPresenting.swift in Sources */,
 				020F1378FBC3CA202F0BD64E /* TravelLocationSensor.swift in Sources */,

@@ -15,8 +15,9 @@ Open failure states are listed here and under their machine, each tracked as an 
   because the audio route that shows the car isn't reported while nothing plays. Driving
   keeps such a drive, so it ends only once it has stood still, or moved slower than driving
   speed, for its whole wait. Once something has played through the car and stopped, the drive
-  counts the car as gone, and that wait is the auto-stop delay, a minute by default. See
-  [Car presence](#car-presence-and-the-absence-limit).
+  counts the car as gone, and that wait is the auto-stop delay, a minute by default. With
+  [motion detection](#motion-detection) on, a vehicle that motion activity shows gets at least
+  five minutes for a stop. See [Car presence](#car-presence-and-the-absence-limit).
 
 These are fixed:
 
@@ -70,6 +71,7 @@ active.
 | [Location permission request](#location-permission-request) | `DriveSessionController.requestedPermission` | No |
 | [Drive session](#drive-session) | `DriveSessionController.state` | No |
 | [Car presence and the absence limit](#car-presence-and-the-absence-limit) | `DriveSession.car`, `DriveSessionController` | No (the auto-stop choice does, in `UserDefaults`) |
+| [Motion detection](#motion-detection) | `DriveSession.motionReading`, `LiveActivitySettingsView` | No (the Motion Detection choice does, in `UserDefaults`, and iOS keeps the access) |
 | [Live Activity lifecycle](#live-activity-lifecycle) | `DriveSession.liveActivity`, `CompassActivityController` | The system activity does |
 | [Live Activity content](#live-activity-content) | `CompassActivityController` | The last content state and the update frequency choice do |
 | [Background start intent](#background-start-intent) | `StartLiveActivityIntent` | No |
@@ -141,7 +143,8 @@ A drive is the period in which travel location runs. `DriveSessionController.sta
 or `driving` with one `DriveSession` object.
 The session holds everything that belongs to one drive: `startedAt`, the course filter, the
 last reading, `drivingReadingsInARow`,
-`hasReceivedReading`, `notInUseReport`, `car` (its car presence),
+`hasReceivedReading`, `notInUseReport`, `car` (its car presence), `sceneDisconnectedAt`,
+`motionReading` (see [Motion detection](#motion-detection)),
 `notInUseSince`, the background time held for that wait, its heartbeat and deadline timers, and
 the drive's Live Activity status, along with `notInUseReportedAt`, a not-in-use report with no
 newer reading since while Compasslet isn't active on CarPlay. Every sensor callback, timer and
@@ -232,6 +235,9 @@ run while a drive does, both in process, so they only advance while the process 
 
 ## Car presence and the absence limit
 
+[Motion detection](#motion-detection), when the user has turned it on, changes how long an
+absence lasts, as that section describes; what follows is the absence without it.
+
 Two signals show the car: Compasslet's CarPlay scene (`isCarPlayConnected`) and the iPhone
 audio route going to CarPlay (`isCarAudioConnected`, from `CarAudioRouteMonitor` and re-read
 by `refreshCarAudio` on every heartbeat in `beat` and when a drive's Live Activity starts again).
@@ -256,7 +262,14 @@ stateDiagram-v2
 ```
 
 The states are `DriveSession.car`, a `CarPresence`: `present`, `awaited(since:limit:)` or
-`left(since:)`. `carAbsence(of:)` gives each its limit. A drive started away from the car gets
+`left(since:sceneDisconnected:)`, which records whether Compasslet's CarPlay scene disconnecting
+showed the car leaving (`carPlayDisconnected`) or only car audio stopping did
+(`carAudioChanged`). iOS reports one disconnect to the scene and to car audio in either order, so
+car audio that stops within `sceneAndAudioGap`, 5 s, of the scene disconnecting
+(`DriveSession.sceneDisconnectedAt`) counts as the scene's disconnect too. Readings that show
+driving make the absence a guess again (`countCarAbsenceFromNow`), since a car that is driven on
+hasn't been left. Only [motion detection](#motion-detection) reads the difference.
+`carAbsence(of:)` gives each its limit. A drive started away from the car gets
 the wait that `startLiveActivity(carWait:)` asks for, whatever auto-stop is set to: the 60 s
 start window (`carPlayAbsenceLimit`) by default, or the Wait Time on the Start shortcut, which
 Shortcuts and Siri run (the `carWait` parameter of `StartLiveActivityIntent`, a
@@ -342,6 +355,127 @@ withdrawn 30 s choice reads as Every Second. Test builds of 1.1.0 also saved a S
 Time under `shortcutWait`, which the Start shortcut's Wait Time replaced. Decoding ignores it,
 and `LiveActivitySettingsStore.init` saves the choices again without it when
 `LiveActivityPreferences.holdsWithdrawnKeys` finds it.
+
+## Motion detection
+
+With the Motion Detection choice on, a drive reads the iPhone's motion activity to tell a
+vehicle, moving or stopped, from walking away, which speed and the audio route can't
+([#391](https://github.com/lunchbox-labs/compasslet/issues/391)). Three machines meet here: the
+choice and its access, whether a drive reads motion, and what motion shows.
+
+**The choice and its access.** `LiveActivityPreferences.motionDetection`
+(`Sources/CompassCore/LiveActivityPreferences.swift`) is off until the user turns on Motion
+Detection in `LiveActivitySettingsView` (`App/Heading/LiveActivitySettingsView.swift`), and is
+saved with the other Live Activity choices. iOS holds the access (`MotionAuthorization`, read from
+`MotionActivitySensor.authorization`): `notDetermined`, `authorized`, `denied` or `restricted`.
+Turning the switch on, and opening the screen with it on, call `askForMotionAccess`, which asks
+only while access is undecided (`DeviceMotionActivitySensor.requestAuthorization` in
+`App/Driving/DeviceMotionActivitySensor.swift` reads the present moment's activity, which makes
+iOS show its prompt) and then reads the access again. The screen reads it again on each return to
+the app, since it can change in the Settings app. With the switch on and access `denied`, the
+section says so and links to the Settings app; `restricted` says so without a link. Access can
+also stay undecided with the switch on, as after the choice is restored to a new iPhone or the
+privacy settings are reset: once asking has left it undecided (`answeredMotionAccess`), the
+section says that motion isn't used and offers Allow Access, which asks again. Until access is
+`authorized` a drive reads no motion and keeps its timers. A phone that
+doesn't report motion activity, as the simulator doesn't, shows no section. Nothing else asks
+for access: a drive never does, because iOS shows the prompt only to an app in front.
+
+**Whether a drive reads motion.** `DriveSession.motionReading` is `unread`, or `read` with what
+motion last showed, so a drive that doesn't read motion can't hold a stale reading. It is `read`
+while all of these hold, and `refreshMotion` in `DriveSessionController` starts or stops the
+sensor when that changes:
+the choice is on, the phone reports motion activity, access is `authorized`, and the drive's Live
+Activity is `starting` or `active`. It is checked when the drive starts, whenever the Live
+Activity's status changes (`setLiveActivity`) and on every heartbeat, so a change of the choice or
+of access applies within a second. `stopDrive` stops the sensor (`stopReadingMotion`). An
+unread drive's motion is `unknown`, so a drive that no longer reads motion behaves as one that
+never did. `DeviceMotionActivitySensor` counts its starts and drops a reading that was on its way
+when the updates stopped, so it can't reach the next drive.
+
+**What motion shows.** A drive that reads motion holds a `VehicleMotion`
+(`Sources/CompassCore/VehicleMotion.swift`), and `VehicleMotion.after(_:now:)` gives the next
+state for each `MotionActivityReading`:
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> Unknown: drive starts
+    Unknown --> InVehicle: automotive
+    InVehicle --> InVehicle: automotive or standing still sets whether it moves
+    InVehicle --> OnFoot: walking or running, with high confidence
+    OnFoot --> InVehicle: automotive
+    OnFoot --> Unknown: readings at driving speed
+    InVehicle --> Unknown: motion no longer read
+    OnFoot --> Unknown: motion no longer read
+```
+
+A reading with low confidence changes nothing. `automotive`, with medium or high confidence,
+gives `inVehicle(moving:)`: moving unless the reading is `stationary` too, which is how Core
+Motion reports a vehicle stopped at a light. Standing still, without `automotive`, sets
+`moving` to false and ends neither `inVehicle` nor `onFoot`. Leaving the vehicle takes walking
+or running with high confidence, because a wrong reading of it would end a drive early; with
+medium confidence it only sets `moving` to false. Cycling never counts, since Core Motion can
+report it from a slow car. Walking while `unknown` changes nothing either: someone walking to
+the car, as when wireless CarPlay connects on the way, hasn't left it. `onFoot` carries when it
+began, and readings that show driving end it (`receive`, back to `unknown`), since they show that
+the reading of walking was wrong or that the owner drove on; walking then takes a vehicle showing
+again. Someone who leaves the car without walking, as in a wheelchair, stays `inVehicle` and
+gets the times a stop gets.
+
+A drive that reads motion says so through `DriveSessionController.readsMotion`, and
+`LiveActivityShortcut.outcome(of:)` then answers `startedWithoutCarPlayReadingMotion` for a
+drive that awaits the car, whose dialog states no wait, since motion can end the drive sooner or
+later than it (see [Background start intent](#background-start-intent)).
+
+`receiveMotion` first ends a drive whose limit has already passed
+(`endsAtLimit`), then `setMotion` takes the new state. Motion never shows the car and never ends
+a drive by itself. It changes the [car's absence](#car-presence-and-the-absence-limit) while the
+car doesn't show and the absence has a limit (`carAbsence(of:)`):
+
+- Coming to be `inVehicle`, from `unknown` or `onFoot`, counts the absence from now
+  (`countCarAbsenceFromNow`), as driving does. A vehicle that stops and moves on doesn't.
+- While `inVehicle`, an absence that is a guess gets at least `vehicleStopAllowance`, five
+  minutes, whatever its wait or auto-stop delay, since a stop at a light shouldn't end the drive.
+  `awaited` is always a guess, and so is `left` when only car audio stopped
+  (`sceneDisconnected` false), even on a drive the scene joined earlier, or once the car has been
+  driven on since. A longer wait or delay stays as it is. A `left` that the scene's disconnect
+  showed is certain and keeps its limit.
+- While `inVehicle(moving: true)`, any `usable` reading counts toward the run of readings that
+  shows driving, not only one at driving speed, so slow traffic starts the absence again. Once
+  the vehicle has stopped, a slow speed could be anything, so it takes driving speed again.
+- While `onFoot`, the drive gets at most `onFootLimit`, a minute, counted from when `onFoot`
+  began or from the latest sign of the car after that, so a vehicle showing again within the
+  minute can correct a wrong reading. It never ends later than it would have in the vehicle:
+  walking that begins late in a short auto-stop delay, or late in the stop allowance, leaves that
+  end as it is.
+
+With auto-stop at Never the absence has no limit, and motion brings none. A vehicle that stays
+stopped gets the allowance once and then ends, so a phone left still in a parked car can't keep
+a drive beyond it. If motion readings stop coming while the vehicle counts as moving, slow
+readings still count as driving until the drive's eight hours pass. `countCarAbsenceWithinTheClock` moves an
+`onFoot` start that is ahead of the clock to the clock's time. Core Motion reports a train or a
+bus as a vehicle too.
+
+iOS may end the app's process when Motion & Fitness access changes in the Settings app, as it
+does for other privacy settings. The drive is then lost with its process like any other
+([Live Activity lifecycle](#live-activity-lifecycle)), and the fall back to the timers within a
+second applies only where the process survives the change. Which of the two happens is a device
+check ([Development](Developer-Development#device-validation)).
+
+`MotionDetectionTests` in `DriveSessionControllerTests.swift` covers, with `TestMotionSensor`:
+what it takes to read motion and what stops it, including a change of the choice or of access
+during a drive and a dismissed Live Activity; the stop allowance after car audio stops, with a
+longer auto-stop, during a short wait, after the scene has gone or the car was driven on, and
+not for a car the scene showed leaving, whichever of the scene and car audio reports it first;
+slow traffic in a moving
+and a stopped vehicle, and a vehicle that stops and moves on; walking away, walking during the
+stop allowance and late in auto-stop, an unsure reading of walking and one of cycling, walking before a vehicle shows, a
+vehicle after walking, driving speed ending being on foot, Never, and walking while the car shows; a
+clock set back while on foot; a reading after the limit has passed and one for a drive that has
+ended; and what the Start shortcut states. `VehicleMotionTests` in
+`Tests/CompassCoreTests` covers each transition. Core Motion's own timing and accuracy can only
+be checked on a phone in a car ([Development](Developer-Development#device-validation)).
 
 ## Live Activity lifecycle
 

@@ -30,6 +30,9 @@ public enum LiveActivityAutoStop: Int, CaseIterable, Codable, Sendable {
 public struct LiveActivityPreferences: Codable, Hashable, Sendable {
   public var updateFrequency: LiveActivityUpdateFrequency = .everySecond
   public var autoStop: LiveActivityAutoStop = .oneMinute
+  /// Whether a drive reads the phone's motion activity to tell driving from a stop or from
+  /// walking away. Off until the user turns it on, since it needs Motion & Fitness access.
+  public var motionDetection = false
 
   public init() {}
 
@@ -37,6 +40,7 @@ public struct LiveActivityPreferences: Codable, Hashable, Sendable {
   private enum CodingKeys: String, CodingKey {
     case updateFrequency = "refreshRate"
     case autoStop
+    case motionDetection
   }
 
   /// Keys earlier builds saved that no setting reads any more: test builds of 1.1.0 kept the
@@ -55,6 +59,9 @@ public struct LiveActivityPreferences: Codable, Hashable, Sendable {
     autoStop =
       (try? values.decodeIfPresent(LiveActivityAutoStop.self, forKey: .autoStop))
       ?? standard.autoStop
+    motionDetection =
+      (try? values.decodeIfPresent(Bool.self, forKey: .motionDetection))
+      ?? standard.motionDetection
   }
 
   /// Loads persisted choices, recovering the standard ones from missing or corrupt data.
