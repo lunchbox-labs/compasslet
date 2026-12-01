@@ -21,6 +21,8 @@ final class ScreenshotTests: XCTestCase {
     var showsEnd = false
     /// The Live Activity button's tip is up, rather than invalidated, when captured.
     var showsTip = false
+    /// A popover the screen opens with, such as an info popover, is up when captured.
+    var showsPopover = false
     /// Captured only when a capture set names it, as for a screen that needs simulator state the
     /// set prepares, such as location access that hasn't been decided.
     var onlyWhenNamed = false
@@ -34,7 +36,7 @@ final class ScreenshotTests: XCTestCase {
     /// A screen shown at a chosen scroll position, or with a tip or sheet over it, is captured
     /// only as it is.
     var capturesScrolledParts: Bool {
-      scrollsInParts && !showsEnd && !showsLastRow && !showsTip && !presentsSheet
+      scrollsInParts && !showsEnd && !showsLastRow && !showsTip && !showsPopover && !presentsSheet
     }
   }
 
@@ -235,7 +237,7 @@ final class ScreenshotTests: XCTestCase {
       }
     },
     // The popover that explains when the Auto-Stop time starts.
-    Screen(name: "settings-live-activity-auto-stop-info", scrollsInParts: false) {
+    Screen(name: "settings-live-activity-auto-stop-info", showsPopover: true) {
       ScreenshotTests.liveActivitySettings(showingAutoStopInfo: true)
     },
     // Motion Detection on with access granted, and with access refused, which offers Settings.
@@ -379,8 +381,9 @@ final class ScreenshotTests: XCTestCase {
         // Every compass screen with CarPlay connected has the button the tip points to, so
         // each either waits for the tip or checks it is gone before capturing.
         if screen.name.hasPrefix("compass-live-activity") {
-          try await waitForTip(in: window, shown: screen.showsTip)
+          try await waitForPopover(in: window, shown: screen.showsTip)
         }
+        if screen.showsPopover { try await waitForPopover(in: window, shown: true) }
         if screen.presentsSheet { try await waitForSheet(in: window) }
         let name = variant.name.isEmpty ? screen.name : screen.name + "-" + variant.name
         try await requestScreenshot(name, in: directory)
@@ -537,12 +540,12 @@ final class ScreenshotTests: XCTestCase {
   }
 
   /// TipKit decides whether to show a tip asynchronously, so a tip invalidated just before its
-  /// screen appears could still pop up. Waits until the tip's popover is presented, or until it
-  /// is not, so every capture of a screen agrees.
-  private func waitForTip(in window: UIWindow, shown: Bool) async throws {
-    struct TipNotSettled: Error {}
-    // A popover tip is a popover presentation from the hosting controller.
-    func presentedTip() -> Bool {
+  /// screen appears could still pop up, and a popover a screen opens with can come up late.
+  /// Waits until a popover is presented, or until none is, so every capture of a screen agrees.
+  private func waitForPopover(in window: UIWindow, shown: Bool) async throws {
+    struct PopoverNotSettled: Error {}
+    // A popover, including a popover tip, is a popover presentation from the hosting controller.
+    func presentedPopover() -> Bool {
       guard let root = window.rootViewController, let presented = root.presentedViewController,
         presented.popoverPresentationController != nil
       else { return false }
@@ -551,18 +554,18 @@ final class ScreenshotTests: XCTestCase {
     }
     let deadline = ContinuousClock.now + .seconds(10)
     while ContinuousClock.now < deadline {
-      if presentedTip() == shown {
+      if presentedPopover() == shown {
         // Lets the popover's own appearance finish drawing.
         try await Task.sleep(for: .seconds(1))
-        if presentedTip() == shown { return }
+        if presentedPopover() == shown { return }
       }
       try await Task.sleep(for: .milliseconds(200))
     }
     let presented = window.rootViewController?.presentedViewController
     XCTFail(
-      (shown ? "The tip wasn't shown within 10 seconds" : "The tip was still shown")
+      (shown ? "The popover wasn't shown within 10 seconds" : "The popover was still shown")
         + "; presented: \(presented.map { String(describing: type(of: $0)) } ?? "nothing")")
-    throw TipNotSettled()
+    throw PopoverNotSettled()
   }
 
   private func showLastRow(in window: UIWindow) async throws {

@@ -57,12 +57,15 @@ struct LiveActivitySettingsView: View {
           .foregroundStyle(.tint)
           .accessibilityLabel("About Auto-Stop")
           .popover(isPresented: $showingAutoStopInfo) {
-            Text(
-              "The time starts once CarPlay disconnects and you stop or slow to a crawl, and starts over whenever you drive again. Choose a longer time if the Live Activity ends in heavy traffic or at long stops."
-            )
-            .fixedSize(horizontal: false, vertical: true)
+            // Scrolls at the largest text sizes, where the text is taller than the screen.
+            ScrollView {
+              Text(
+                "The time starts once CarPlay disconnects and you stop or slow to a crawl, and starts over whenever you drive again. Choose a longer time if the Live Activity ends in heavy traffic or at long stops."
+              )
+              .fixedSize(horizontal: false, vertical: true)
+              .padding()
+            }
             .frame(maxWidth: 320)
-            .padding()
             .presentationCompactAdaptation(.popover)
           }
         }
