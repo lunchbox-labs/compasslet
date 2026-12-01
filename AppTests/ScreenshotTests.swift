@@ -234,9 +234,12 @@ final class ScreenshotTests: XCTestCase {
         $0.autoStop = .never
       }
     },
-    // The alert that asks before Auto-Stop is set to Never.
+    // The alert that asks before Auto-Stop is set to Never, with Motion Detection on, which adds
+    // that it won't end the Live Activity.
     Screen(name: "settings-live-activity-never-alert", scrollsInParts: false) {
-      ScreenshotTests.liveActivitySettings(confirmingNever: true)
+      ScreenshotTests.liveActivitySettings(motion: .authorized, confirmingNever: true) {
+        $0.motionDetection = true
+      }
     },
     // Motion Detection on with access granted, and with access refused, which offers Settings.
     Screen(name: "settings-live-activity-motion") {

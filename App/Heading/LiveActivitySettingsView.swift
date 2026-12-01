@@ -51,7 +51,7 @@ struct LiveActivitySettingsView: View {
       Button("Cancel", role: .cancel) {}
     } message: {
       // Under Never, walking away doesn't end it either.
-      if store.preferences.motionDetection {
+      if motion.isAvailable, store.preferences.motionDetection {
         Text(
           "The Live Activity keeps running, using your location, until you end it or 8 hours after it started. Motion Detection won’t end it."
         )
@@ -105,9 +105,15 @@ struct LiveActivitySettingsView: View {
         }
       }
     } footer: {
-      Text(
-        "Tells a stop at a light from walking away from the car, so the Live Activity can end soon after you leave. Motion activity isn’t saved."
-      )
+      if store.preferences.autoStop == .never {
+        Text(
+          "Tells a stop at a light from walking away from the car. With Auto-Stop at Never, it doesn’t end the Live Activity. Motion activity isn’t saved."
+        )
+      } else {
+        Text(
+          "Tells a stop at a light from walking away from the car, so the Live Activity can end soon after you leave. Motion activity isn’t saved."
+        )
+      }
     }
   }
 
