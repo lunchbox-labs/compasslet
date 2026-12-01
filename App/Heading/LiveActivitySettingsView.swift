@@ -156,7 +156,7 @@ extension LiveActivityAutoStop {
     case .oneMinute: "1 Minute"
     case .fiveMinutes: "5 Minutes"
     case .fifteenMinutes: "15 Minutes"
-    case .never: "8 Hours"
+    case .never: "Never"
     }
   }
 }

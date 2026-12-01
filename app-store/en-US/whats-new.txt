@@ -1,6 +1,6 @@
 New Live Activity settings:
 - Update Frequency sets how often the Live Activity gets a new direction: every second, every 5 seconds or every 15 seconds.
-- Auto-Stop sets how long the Live Activity keeps running after CarPlay disconnects: 1, 5 or 15 minutes, or 8 hours, the longest iOS allows.
+- Auto-Stop sets how long the Live Activity keeps running after CarPlay disconnects: 1, 5 or 15 minutes, or never.
 - The defaults work as before, and the Live Activity always ends after 8 hours.
 
 Start Live Activity in Shortcuts now has a Wait Time option. Choose how long the Live Activity waits for CarPlay before it ends, 1, 5 or 15 minutes, separately for each shortcut. It's 15 minutes unless you change it.
