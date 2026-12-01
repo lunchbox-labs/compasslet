@@ -11,20 +11,47 @@ struct VehicleMotionTests {
   private let standing = MotionActivityReading(stationary: true)
   private let walking = MotionActivityReading(walking: true)
 
+  private var everyState: [VehicleMotion] {
+    [.unknown, .inVehicle(moving: true), .inVehicle(moving: false), .onFoot(since: time)]
+  }
+
   @Test func aVehicleShowsWhetherItMovesOrHasStopped() {
-    for start in [VehicleMotion.unknown, .inVehicle, .onFoot(since: time)] {
-      #expect(start.after(driving, now: later) == .inVehicle)
-      #expect(start.after(stoppedAtALight, now: later) == .inVehicle)
+    for start in everyState {
+      #expect(start.after(driving, now: later) == .inVehicle(moving: true))
+      #expect(start.after(stoppedAtALight, now: later) == .inVehicle(moving: false))
     }
   }
 
-  @Test func movingOnFootAfterAVehicleIsLeavingIt() {
-    let onFoot = [
-      walking, MotionActivityReading(running: true), MotionActivityReading(cycling: true),
-    ]
-    for activity in onFoot {
-      #expect(VehicleMotion.inVehicle.after(activity, now: later) == .onFoot(since: later))
+  @Test func aVehicleShowsWithMediumConfidenceButNotLow() {
+    let fairlySure = MotionActivityReading(automotive: true, confidence: .medium)
+    let unsure = MotionActivityReading(automotive: true, confidence: .low)
+    #expect(VehicleMotion.unknown.after(fairlySure, now: later) == .inVehicle(moving: true))
+    for start in everyState { #expect(start.after(unsure, now: later) == start) }
+  }
+
+  @Test func walkingOrRunningAfterAVehicleIsLeavingIt() {
+    for activity in [walking, MotionActivityReading(running: true)] {
+      for moving in [false, true] {
+        let inVehicle = VehicleMotion.inVehicle(moving: moving)
+        #expect(inVehicle.after(activity, now: later) == .onFoot(since: later))
+      }
     }
+  }
+
+  /// A wrong reading of walking would end a drive early, so leaving the vehicle takes high
+  /// confidence.
+  @Test func leavingAVehicleTakesHighConfidence() {
+    let inVehicle = VehicleMotion.inVehicle(moving: true)
+    for confidence in [MotionActivityReading.Confidence.low, .medium] {
+      let unsure = MotionActivityReading(walking: true, confidence: confidence)
+      #expect(inVehicle.after(unsure, now: later) == inVehicle)
+    }
+  }
+
+  /// Core Motion can report cycling from a slow car, so it never counts as leaving one.
+  @Test func cyclingChangesNothing() {
+    let cycling = MotionActivityReading(cycling: true)
+    for start in everyState { #expect(start.after(cycling, now: later) == start) }
   }
 
   @Test func walkingBeforeAnyVehicleHasShownIsNotLeavingOne() {
@@ -37,24 +64,22 @@ struct VehicleMotionTests {
     #expect(onFoot.after(standing, now: later) == onFoot)
   }
 
-  @Test func standingStillOrNoActivityChangesNothing() {
-    for start in [VehicleMotion.unknown, .inVehicle, .onFoot(since: time)] {
+  @Test func standingStillStopsAVehicleCountingAsMovingAndChangesNothingElse() {
+    let moving = VehicleMotion.inVehicle(moving: true)
+    #expect(moving.after(standing, now: later) == .inVehicle(moving: false))
+    for start in [VehicleMotion.unknown, .inVehicle(moving: false), .onFoot(since: time)] {
       #expect(start.after(standing, now: later) == start)
+    }
+  }
+
+  @Test func aReadingThatNamesNoActivityChangesNothing() {
+    for start in everyState {
       #expect(start.after(MotionActivityReading(), now: later) == start)
     }
   }
 
-  @Test func aReadingWithoutConfidenceChangesNothing() {
-    let unsureWalking = MotionActivityReading(walking: true, isConfident: false)
-    let unsureDriving = MotionActivityReading(automotive: true, isConfident: false)
-    #expect(VehicleMotion.inVehicle.after(unsureWalking, now: later) == .inVehicle)
-    #expect(VehicleMotion.unknown.after(unsureDriving, now: later) == .unknown)
-    let onFoot = VehicleMotion.onFoot(since: time)
-    #expect(onFoot.after(unsureDriving, now: later) == onFoot)
-  }
-
   @Test func aVehicleAndWalkingTogetherIsAVehicle() {
     let both = MotionActivityReading(walking: true, automotive: true)
-    #expect(VehicleMotion.onFoot(since: time).after(both, now: later) == .inVehicle)
+    #expect(VehicleMotion.onFoot(since: time).after(both, now: later) == .inVehicle(moving: true))
   }
 }

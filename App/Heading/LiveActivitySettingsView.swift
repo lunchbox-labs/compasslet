@@ -10,6 +10,8 @@ struct LiveActivitySettingsView: View {
   /// Motion & Fitness access as last read after asking for it or returning to the app. Until
   /// then the view reads it from the sensor.
   @State private var answeredMotionAccess: MotionAuthorization?
+  /// Whether access is being asked for, so the system's prompt may be showing.
+  @State private var isAskingForMotionAccess = false
   @Environment(\.scenePhase) private var scenePhase
 
   private var motionAccess: MotionAuthorization { answeredMotionAccess ?? motion.authorization }
@@ -41,8 +43,11 @@ struct LiveActivitySettingsView: View {
     // Access can be undecided though the choice is on, as after a reset of the privacy settings.
     .task { if store.preferences.motionDetection { await askForMotionAccess() } }
     .onChange(of: scenePhase) { _, phase in
-      // Back from the Settings app, where access may have changed.
-      if phase == .active { answeredMotionAccess = motion.authorization }
+      // Back from the Settings app, where access may have changed. The system's prompt makes the
+      // app inactive too, and its answer is read when the asking returns.
+      if phase == .active, !isAskingForMotionAccess {
+        answeredMotionAccess = motion.authorization
+      }
     }
   }
 
@@ -59,16 +64,16 @@ struct LiveActivitySettingsView: View {
       if store.preferences.motionDetection {
         switch motionAccess {
         case .denied:
-          Text("Motion & Fitness access is off for Compasslet, so motion isn’t used.")
+          Text(Self.motionAccessOff)
           if let url = URL(string: UIApplication.openSettingsURLString) {
             Link("Open Settings", destination: url).foregroundStyle(.tint)
           }
         case .restricted:
-          Text("Motion & Fitness access is restricted on this iPhone, so motion isn’t used.")
+          Text(Self.motionAccessRestricted)
         case .notDetermined:
           // Asked for and still undecided. While the system's prompt shows, nothing is said.
           if answeredMotionAccess == .notDetermined {
-            Text("Compasslet doesn’t have Motion & Fitness access yet, so motion isn’t used.")
+            Text(Self.motionAccessUndecided)
             Button("Allow Access") { Task { await askForMotionAccess() } }
               .foregroundStyle(.tint)
           }
@@ -83,9 +88,30 @@ struct LiveActivitySettingsView: View {
     }
   }
 
+  // Motion & Fitness can also be off for the whole iPhone, so this doesn't say where.
+  private static let motionAccessOff = "Motion & Fitness access is off, so motion isn’t used."
+  private static let motionAccessRestricted =
+    "Motion & Fitness access is restricted on this iPhone, so motion isn’t used."
+  private static let motionAccessUndecided =
+    "Compasslet doesn’t have Motion & Fitness access yet, so motion isn’t used."
+
+  /// Asks for access while it is undecided, then tells VoiceOver when motion still isn't used,
+  /// since the row that says so appears away from the switch it follows.
   private func askForMotionAccess() async {
+    guard !isAskingForMotionAccess else { return }
+    isAskingForMotionAccess = true
     await motion.requestAuthorization()
-    answeredMotionAccess = motion.authorization
+    isAskingForMotionAccess = false
+    let access = motion.authorization
+    answeredMotionAccess = access
+    guard store.preferences.motionDetection else { return }
+    switch access {
+    case .authorized: break
+    case .denied: AccessibilityNotification.Announcement(Self.motionAccessOff).post()
+    case .restricted: AccessibilityNotification.Announcement(Self.motionAccessRestricted).post()
+    case .notDetermined:
+      AccessibilityNotification.Announcement(Self.motionAccessUndecided).post()
+    }
   }
 
   /// One row per choice, with a checkmark on the selected one, as on the appearance editors.

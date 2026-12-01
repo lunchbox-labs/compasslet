@@ -74,13 +74,18 @@ can't find CarPlay:
   Live Activity keeps running for at least 5 minutes at a stop, or for the Wait Time or
   Auto-Stop time if that is longer. Compasslet keeps using your location until it ends. Slow
   traffic that still moves faster than a walk counts as driving.
+- The Start Live Activity shortcut says that the Live Activity ends once you leave the car or
+  stop driving for a while, in place of the Wait Time.
 
 iOS can take a little while to notice that you've stopped or started walking, and it reads a
-train or a bus as a vehicle too. When motion shows nothing clear, the Wait Time and Auto-Stop
-time apply as described above. If Motion & Fitness access is off or was never given, the
-setting says so and offers Open Settings or Allow Access; until then Compasslet works as it
-does with the setting off. The Start Live Activity shortcut then says that the Live Activity
-ends once you leave the car or stop driving for a while. Motion activity isn't saved.
+train or a bus as a vehicle too. It has to be sure that you're walking, so if you leave the car
+another way, as in a wheelchair, or it isn't sure, the Wait Time and Auto-Stop time apply as
+described above, as they do whenever motion shows nothing clear.
+
+If Motion & Fitness access is off or was never given, the setting says so and offers Open
+Settings or Allow Access; until then Compasslet works as it does with the setting off. Access
+can be off for Compasslet or, under Privacy & Security › Motion & Fitness in the Settings app,
+for the whole iPhone. Motion activity isn't saved.
 
 ### Live Activity Settings
 

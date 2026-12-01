@@ -36,7 +36,10 @@ that each last longer than the Auto-Stop time. Then turn on Motion Detection and
 confirm that the access prompt shows, that the Live Activity survives a stop of a few
 minutes after audio stops, that it ends about a minute after walking away from the
 parked car and not while walking to the car, and note how long iOS takes to report
-each change. Confirm that
+each change, whether it reports walking or cycling at any time in the moving car, and
+what it reports with Fitness Tracking off for the whole iPhone. Check whether iOS ends
+the app when Motion & Fitness access changes in the Settings app during a drive.
+Confirm that
 retained activity samples preserve their time and clear on interruption or teardown.
 iOS controls rendering; simulator success cannot establish in-car update cadence.
 

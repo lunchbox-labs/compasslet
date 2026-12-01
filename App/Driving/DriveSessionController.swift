@@ -605,9 +605,11 @@ final class DriveSessionController {
       session.hasReceivedReading = true
       let travel = session.filter.update(reading, now: clock.now)
       publish(travel, for: session)
-      // In a vehicle, any speed that gives a travel direction is the vehicle's, as in slow traffic.
+      // In a vehicle that motion shows moving, any speed that gives a travel direction is the
+      // vehicle's, as in slow traffic.
       let showsDriving =
-        travel.status == .usable && (reading.isAtDrivingSpeed || session.motion == .inVehicle)
+        travel.status == .usable
+        && (reading.isAtDrivingSpeed || session.motion == .inVehicle(moving: true))
       if !showsDriving {
         session.drivingReadingsInARow = 0
       } else if let previous, follows(previous, reading) {
@@ -671,13 +673,14 @@ final class DriveSessionController {
     setMotion(session.motion.after(activity, now: clock.now), for: session)
   }
 
-  /// Takes what motion activity shows. A vehicle showing is a sign of the car, so the car's absence
-  /// counts from then; being on foot, or motion no longer read, changes when the absence ends
-  /// (`carAbsence`) without changing when it began.
+  /// Takes what motion activity shows. A vehicle coming to show is a sign of the car, so the car's
+  /// absence counts from then; a vehicle that stops or moves on, being on foot, or motion no longer
+  /// read, changes when the absence ends (`carAbsence`) without changing when it began.
   private func setMotion(_ motion: VehicleMotion, for session: DriveSession) {
-    guard motion != session.motion else { return }
+    let previous = session.motion
+    guard motion != previous else { return }
     session.motion = motion
-    if motion == .inVehicle { countCarAbsenceFromNow(for: session) }
+    if motion.isInVehicle, !previous.isInVehicle { countCarAbsenceFromNow(for: session) }
     // Being on foot can bring the end earlier than the timer already set.
     if session === current { armDeadline(for: session) }
   }
@@ -742,7 +745,7 @@ final class DriveSessionController {
   /// that Compasslet's CarPlay scene never joined gets at least `vehicleStopAllowance`, since the
   /// car's absence is a guess and a stop at a light shouldn't end it. On foot after a vehicle, the
   /// drive gets at most `onFootLimit` from when its owner left, or from the latest sign of the car
-  /// after that.
+  /// after that, and never ends later than it would have without motion.
   private func carAbsence(of session: DriveSession) -> (since: Date, limit: TimeInterval)? {
     let absence: (since: Date, limit: TimeInterval)
     switch session.car {
@@ -764,7 +767,11 @@ final class DriveSessionController {
       guard !session.hasJoinedCarPlayScene else { return absence }
       return (since: absence.since, limit: max(absence.limit, Self.vehicleStopAllowance))
     case .onFoot(let since):
-      return (since: max(absence.since, since), limit: min(absence.limit, Self.onFootLimit))
+      let onFoot = (since: max(absence.since, since), limit: min(absence.limit, Self.onFootLimit))
+      let endsLater =
+        onFoot.since.addingTimeInterval(onFoot.limit)
+        > absence.since.addingTimeInterval(absence.limit)
+      return endsLater ? absence : onFoot
     }
   }
 

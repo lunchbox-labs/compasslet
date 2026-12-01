@@ -35,9 +35,9 @@ final class DeviceMotionActivitySensor: MotionActivitySensor {
     guard !isRunning, isAvailable else { return }
     isRunning = true
     manager.startActivityUpdates(to: .main) { [weak self] activity in
-      guard let activity else { return }
+      guard let self, let activity else { return }
       let reading = MotionActivityReading(activity)
-      MainActor.assumeIsolated { self?.receive?(reading) }
+      MainActor.assumeIsolated { self.receive?(reading) }
     }
   }
 
@@ -49,11 +49,15 @@ final class DeviceMotionActivitySensor: MotionActivitySensor {
 }
 
 extension MotionActivityReading {
-  /// Low confidence is the only level a drive doesn't act on.
   init(_ activity: CMMotionActivity) {
+    let confidence: Confidence =
+      switch activity.confidence {
+      case .high: .high
+      case .medium: .medium
+      default: .low
+      }
     self.init(
       stationary: activity.stationary, walking: activity.walking, running: activity.running,
-      cycling: activity.cycling, automotive: activity.automotive,
-      isConfident: activity.confidence != .low)
+      cycling: activity.cycling, automotive: activity.automotive, confidence: confidence)
   }
 }

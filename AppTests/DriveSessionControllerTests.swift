@@ -2548,16 +2548,32 @@ struct MotionDetectionTests {
     await expectEnd(justAfter: start + 10 + stopAllowance)
   }
 
-  /// In a vehicle, a speed too slow to show driving by itself is still the vehicle's, so slow
-  /// traffic starts the wait again.
-  @Test(arguments: [false, true])
-  func slowTrafficCountsAsDrivingOnlyInAVehicle(inVehicle: Bool) async {
+  /// In a vehicle that motion shows moving, a speed too slow to show driving by itself is still
+  /// the vehicle's, so slow traffic starts the wait again. Without a vehicle, or once it has
+  /// stopped, such a speed could be anything, as after leaving the car without walking.
+  @Test(arguments: 0..<3)
+  func slowTrafficCountsAsDrivingOnlyInAMovingVehicle(vehicle: Int) async {
     let start = clock.now
     await controller.startLiveActivity(carWait: shortcutWait)
-    if inVehicle { motion.send(driving) }
+    if vehicle > 0 { motion.send(driving) }
+    if vehicle > 1 { motion.send(MotionActivityReading(stationary: true)) }
     clock.run(until: start + 10 * 60)
     readings(speed: 3)
-    await expectEnd(justAfter: start + (inVehicle ? 10 * 60 : 0) + shortcutWait)
+    await expectEnd(justAfter: start + (vehicle == 1 ? 10 * 60 : 0) + shortcutWait)
+  }
+
+  /// A vehicle that stops and moves on is one vehicle: only its coming to show counts the car's
+  /// absence again, so readings that flip between the two can't keep a drive.
+  @Test func aVehicleStoppingAndMovingOnDoesNotStartTheWaitAgain() async {
+    let start = clock.now
+    await controller.startLiveActivity(carWait: shortcutWait)
+    motion.send(driving)
+    for minutes in [5.0, 10, 14] {
+      clock.run(until: start + minutes * 60)
+      motion.send(stoppedAtALight)
+      motion.send(driving)
+    }
+    await expectEnd(justAfter: start + shortcutWait)
   }
 
   /// Walking after a vehicle is leaving it, so the drive ends a minute later, long before its wait.
@@ -2577,6 +2593,39 @@ struct MotionDetectionTests {
     #expect(controller.isAwaitingTheCar)
     await expectEnd(justAfter: leftTheCar + onFootLimit)
     #expect(!motion.isRunning)
+  }
+
+  /// On foot can only bring the end earlier. Walking that starts late in Auto-Stop's minute, after
+  /// a disconnect the CarPlay scene saw, leaves that minute as it was.
+  @Test func walkingLateInAutoStopDoesNotExtendIt() async {
+    await controller.carPlayActivated()
+    motion.send(driving)
+    clock.run(until: clock.now + 10 * 60)
+    controller.carPlayResignedActive()
+    controller.carPlayDisconnected()
+    let disconnected = clock.now
+    clock.run(until: disconnected + 50)
+    motion.send(walking)
+    await expectEnd(justAfter: disconnected + minute)
+  }
+
+  /// A reading of walking that the system isn't sure of, or one of cycling, which a slow car can
+  /// give, isn't leaving the vehicle.
+  @Test(arguments: [
+    MotionActivityReading(walking: true, confidence: .medium),
+    MotionActivityReading(cycling: true),
+  ])
+  func anUnsureReadingOfWalkingOrOneOfCyclingEndsNothingEarly(
+    activity: MotionActivityReading
+  ) async {
+    let start = clock.now
+    await controller.startLiveActivity(carWait: shortcutWait)
+    motion.send(driving)
+    clock.run(until: start + 60)
+    motion.send(activity)
+    clock.run(until: start + 60 + onFootLimit + 1)
+    #expect(controller.isDriving)
+    await expectEnd(justAfter: start + shortcutWait)
   }
 
   /// Walking to the car before any vehicle has shown isn't leaving it, as when wireless CarPlay
