@@ -12,6 +12,8 @@ struct LiveActivitySettingsView: View {
   @State private var answeredMotionAccess: MotionAuthorization?
   /// Whether access is being asked for, so the system's prompt may be showing.
   @State private var isAskingForMotionAccess = false
+  /// Whether the alert that confirms Auto-Stop at Never is showing.
+  @State var confirmingNever = false
   @Environment(\.scenePhase) private var scenePhase
 
   private var motionAccess: MotionAuthorization { answeredMotionAccess ?? motion.authorization }
@@ -28,7 +30,13 @@ struct LiveActivitySettingsView: View {
         )
       }
       Section {
-        choices(LiveActivityAutoStop.allCases, keyPath: \.autoStop, title: \.title)
+        choices(LiveActivityAutoStop.allCases, keyPath: \.autoStop, title: \.title) { choice in
+          if choice == .never, store.preferences.autoStop != .never {
+            confirmingNever = true
+          } else {
+            store.update { $0.autoStop = choice }
+          }
+        }
       } header: {
         Text("Auto-Stop")
       } footer: {
@@ -37,6 +45,14 @@ struct LiveActivitySettingsView: View {
         )
       }
       if motion.isAvailable { motionDetection }
+    }
+    .alert("Never Auto-Stop?", isPresented: $confirmingNever) {
+      Button("Use Never") { store.update { $0.autoStop = .never } }
+      Button("Cancel", role: .cancel) {}
+    } message: {
+      Text(
+        "The Live Activity keeps running, using your location, until you end it or it reaches the 8-hour limit."
+      )
     }
     .navigationTitle("Live Activity")
     .navigationBarTitleDisplayMode(.inline)
@@ -115,14 +131,15 @@ struct LiveActivitySettingsView: View {
   }
 
   /// One row per choice, with a checkmark on the selected one, as on the appearance editors.
+  /// Tapping a row saves its choice, unless `select` handles it instead.
   private func choices<Value: Hashable>(
     _ choices: [Value], keyPath: WritableKeyPath<LiveActivityPreferences, Value>,
-    title: KeyPath<Value, String>
+    title: KeyPath<Value, String>, select: ((Value) -> Void)? = nil
   ) -> some View {
     ForEach(choices, id: \.self) { choice in
       let selected = store.preferences[keyPath: keyPath] == choice
       Button {
-        store.update { $0[keyPath: keyPath] = choice }
+        if let select { select(choice) } else { store.update { $0[keyPath: keyPath] = choice } }
       } label: {
         HStack {
           Text(choice[keyPath: title])
