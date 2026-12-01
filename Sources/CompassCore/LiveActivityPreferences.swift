@@ -18,6 +18,8 @@ public enum LiveActivityAutoStop: Int, CaseIterable, Codable, Sendable {
   case oneMinute = 60
   case fiveMinutes = 300
   case fifteenMinutes = 900
+  /// Shown as 8 Hours: the drive runs until it is ended or reaches its own 8-hour limit, counted
+  /// from its start. The name and raw value stay as stored.
   case never = 0
 
   /// How long after the car leaves the drive ends, or nil when it runs until it is ended or

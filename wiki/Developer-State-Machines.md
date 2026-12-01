@@ -257,7 +257,7 @@ stateDiagram-v2
     Left --> Present: CarPlay connects or car audio returns
     Left --> Awaited: Live Activity started again with neither
     Left --> Left: readings at driving speed start the auto-stop delay again, while the Live Activity runs
-    Left --> Ended: auto-stop delay passes without driving while the Live Activity runs (never, with Never)
+    Left --> Ended: auto-stop delay passes without driving while the Live Activity runs (never, with 8 Hours)
     Left --> Ended: 60 s while the Live Activity is dismissed or couldn't start
 ```
 
@@ -302,7 +302,7 @@ audio route), with the wait that start asks for, so it gets the same wait as a n
 there and what the Start shortcut says holds; once the car shows and leaves again, the auto-stop
 delay applies ([#357](https://github.com/lunchbox-labs/compasslet/issues/357), fixed by
 [#358](https://github.com/lunchbox-labs/compasslet/pull/358)). The standard choice, 1 minute, is
-the same 60 s as before the setting existed. With Never and a running Live Activity, nothing
+the same 60 s as before the setting existed. With 8 Hours and a running Live Activity, nothing
 ends the drive for the car's absence: it runs until it is ended, its Live Activity is dismissed
 (which ends a drive without CarPlay at once), setup leaves `ready` or the eight-hour
 `driveLimit` passes.
@@ -342,7 +342,7 @@ stops, readings that don't show driving, the run of readings it takes and what b
 doesn't add to it, a
 reading at the limit, after it with the timer still to run, and after the end, a clock set back,
 driving after the car has left by either signal, with the Live Activity dismissed, while the car
-shows, before and after the car shows, after a Live Activity starts again, with Never and a change
+shows, before and after the car shows, after a Live Activity starts again, with 8 Hours and a change
 of auto-stop, after a not-in-use report, and up to the drive limit and a loss of location.
 
 The choice is stored with the update frequency as `LiveActivityPreferences` (in
@@ -450,7 +450,7 @@ car doesn't show and the absence has a limit (`carAbsence(of:)`):
   walking that begins late in a short auto-stop delay, or late in the stop allowance, leaves that
   end as it is.
 
-With auto-stop at Never the absence has no limit, and motion brings none. A vehicle that stays
+With auto-stop at 8 Hours the absence has no limit, and motion brings none. A vehicle that stays
 stopped gets the allowance once and then ends, so a phone left still in a parked car can't keep
 a drive beyond it. If motion readings stop coming while the vehicle counts as moving, slow
 readings still count as driving until the drive's eight hours pass. `countCarAbsenceWithinTheClock` moves an
@@ -471,7 +471,7 @@ not for a car the scene showed leaving, whichever of the scene and car audio rep
 slow traffic in a moving
 and a stopped vehicle, and a vehicle that stops and moves on; walking away, walking during the
 stop allowance and late in auto-stop, an unsure reading of walking and one of cycling, walking before a vehicle shows, a
-vehicle after walking, driving speed ending being on foot, Never, and walking while the car shows; a
+vehicle after walking, driving speed ending being on foot, 8 Hours, and walking while the car shows; a
 clock set back while on foot; a reading after the limit has passed and one for a drive that has
 ended; and what the Start shortcut states. `VehicleMotionTests` in
 `Tests/CompassCoreTests` covers each transition. Core Motion's own timing and accuracy can only
@@ -722,7 +722,7 @@ Auto-Stop is set to ([#357](https://github.com/lunchbox-labs/compasslet/issues/3
 `left` because CarPlay disconnected or car audio dropped during the run, answers `started`
 ("Live Activity started."): it ends on Auto-Stop, which no dialog states.
 `StartShortcutAwayFromTheCarTests` in `LiveActivityShortcutTests.swift` runs the shortcut on the
-real controller for a kept drive with Auto-Stop at 1 minute and Never, car audio found or gone
+real controller for a kept drive with Auto-Stop at 1 minute and 8 Hours, car audio found or gone
 at the start, the car connecting after it, CarPlay disconnecting during the restart, car audio
 dropping during the wait for location, the Live Activity dismissed again, and a new drive, each
 checked to run past the app's minute to the end of the 15 minutes, driving that starts the wait

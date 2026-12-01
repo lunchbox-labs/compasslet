@@ -68,7 +68,7 @@ Live Activity runs, so it can tell a stop at a light from walking away from the 
 can't find CarPlay:
 
 - Once you walk away from the car, the Live Activity ends about a minute later, whatever the
-  Wait Time or Auto-Stop is set to. Auto-Stop at Never still keeps it running after CarPlay
+  Wait Time or Auto-Stop is set to. Auto-Stop at 8 Hours still keeps it running after CarPlay
   disconnects.
 - While you're in a vehicle, if you haven't opened Compasslet on CarPlay during the drive, the
   Live Activity keeps running for at least 5 minutes at a stop, or for the Wait Time or
@@ -96,9 +96,9 @@ In Compasslet's Settings › Live Activity:
   Every Second (the default), Every 5 Seconds or Every 15 Seconds. iOS doesn't always show
   each update right away.
 - **Auto-Stop** sets how long the Live Activity continues after CarPlay disconnects: 1 Minute
-  (the default), 5 Minutes, 15 Minutes or Never. If you keep driving, the time starts once you
+  (the default), 5 Minutes, 15 Minutes or 8 Hours. If you keep driving, the time starts once you
   stop or slow to a crawl. Until it ends, Compasslet keeps using your location. This uses more
-  battery. Live Activities always end automatically after 8 hours. Choosing Never asks you to
+  battery. Live Activities always end automatically after 8 hours. Choosing 8 Hours asks you to
   confirm, since the Live Activity then runs until you end it or reaches that limit, and Motion
   Detection doesn't end it. If you dismissed the Live Activity, or it couldn't start, Compasslet
   stops using your location a minute after CarPlay disconnects whatever Auto-Stop is set to, and
@@ -107,7 +107,7 @@ In Compasslet's Settings › Live Activity:
   for a Live Activity started again away from the car from Shortcuts or Siri.
 - **Motion Detection** lets Compasslet use your iPhone's motion activity to tell a stop at a
   light from walking away from the car, which changes when the Live Activity ends whatever
-  Auto-Stop is set to, except Never. See [Motion Detection](#motion-detection).
+  Auto-Stop is set to, except 8 Hours. See [Motion Detection](#motion-detection).
 
 ### Start Live Activity Wait Time
 

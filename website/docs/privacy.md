@@ -15,7 +15,7 @@ the phone's compass sensor and does not need location access. While the Live Act
 Compasslet is open on CarPlay, location gives your travel direction, including while another app
 is visible. This starts when you open Compasslet on CarPlay, or when you start the Live Activity
 in the Compasslet app, from Shortcuts or with Siri. It ends when you tap or run End Live
-Activity, a minute after CarPlay disconnects (you can choose a longer time, or Never, in
+Activity, a minute after CarPlay disconnects (you can choose a longer time, up to 8 hours, in
 Compasslet's Settings › Live Activity › Auto-Stop), after the Start Live Activity action's Wait
 Time (15 minutes unless you choose a shorter time on the action in the Shortcuts app) when it
 starts from Shortcuts or Siri and CarPlay isn't connected, when location access or Precise

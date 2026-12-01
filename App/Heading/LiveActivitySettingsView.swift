@@ -12,7 +12,7 @@ struct LiveActivitySettingsView: View {
   @State private var answeredMotionAccess: MotionAuthorization?
   /// Whether access is being asked for, so the system's prompt may be showing.
   @State private var isAskingForMotionAccess = false
-  /// Whether the alert that confirms Auto-Stop at Never is showing.
+  /// Whether the alert that confirms Auto-Stop at 8 Hours is showing.
   @State private var confirmingNever: Bool
   @Environment(\.scenePhase) private var scenePhase
 
@@ -57,11 +57,11 @@ struct LiveActivitySettingsView: View {
       }
       if motion.isAvailable { motionDetection }
     }
-    .alert("Never Auto-Stop?", isPresented: $confirmingNever) {
-      Button("Use Never") { store.update { $0.autoStop = .never } }
+    .alert("Auto-Stop After 8 Hours?", isPresented: $confirmingNever) {
+      Button("Use 8 Hours") { store.update { $0.autoStop = .never } }
       Button("Cancel", role: .cancel) {}
     } message: {
-      // Under Never, walking away doesn't end it either.
+      // At 8 Hours, walking away doesn't end it either.
       if motion.isAvailable, store.preferences.motionDetection {
         Text(
           "The Live Activity keeps running, using your location, until you end it or 8 hours after it started. Motion Detection won’t end it."
@@ -191,7 +191,7 @@ extension LiveActivityAutoStop {
     case .oneMinute: "1 Minute"
     case .fiveMinutes: "5 Minutes"
     case .fifteenMinutes: "15 Minutes"
-    case .never: "Never"
+    case .never: "8 Hours"
     }
   }
 }
