@@ -5,27 +5,14 @@ import UIKit
 /// How often a drive updates its Live Activity, when the drive ends on its own after the car
 /// leaves, and whether it reads motion activity to tell.
 struct LiveActivitySettingsView: View {
-  let store: LiveActivitySettingsStore
-  let motion: any MotionActivitySensor
+  var store: LiveActivitySettingsStore = .shared
+  var motion: any MotionActivitySensor = DeviceMotionActivitySensor.shared
   /// Motion & Fitness access as last read after asking for it or returning to the app. Until
   /// then the view reads it from the sensor.
   @State private var answeredMotionAccess: MotionAuthorization?
   /// Whether access is being asked for, so the system's prompt may be showing.
   @State private var isAskingForMotionAccess = false
-  /// Whether the alert that confirms Auto-Stop at 8 Hours is showing.
-  @State private var confirmingNever: Bool
   @Environment(\.scenePhase) private var scenePhase
-
-  /// `confirmingNever` opens the screen with the alert showing, as for a screenshot.
-  init(
-    store: LiveActivitySettingsStore = .shared,
-    motion: any MotionActivitySensor = DeviceMotionActivitySensor.shared,
-    confirmingNever: Bool = false
-  ) {
-    self.store = store
-    self.motion = motion
-    _confirmingNever = State(initialValue: confirmingNever)
-  }
 
   private var motionAccess: MotionAuthorization { answeredMotionAccess ?? motion.authorization }
 
@@ -41,36 +28,15 @@ struct LiveActivitySettingsView: View {
         )
       }
       Section {
-        choices(LiveActivityAutoStop.allCases, keyPath: \.autoStop, title: \.title) { choice in
-          if choice == .never, store.preferences.autoStop != .never {
-            confirmingNever = true
-          } else {
-            store.update { $0.autoStop = choice }
-          }
-        }
+        choices(LiveActivityAutoStop.allCases, keyPath: \.autoStop, title: \.title)
       } header: {
         Text("Auto-Stop")
       } footer: {
         Text(
-          "How long the Live Activity keeps going after CarPlay disconnects and you stop driving. Uses location, and more battery, until it ends."
+          "How long the Live Activity keeps going after CarPlay disconnects and you stop driving. Uses location, and more battery, until it ends. 8 hours is the longest iOS allows a Live Activity."
         )
       }
       if motion.isAvailable { motionDetection }
-    }
-    .alert("Auto-Stop After 8 Hours?", isPresented: $confirmingNever) {
-      Button("Use 8 Hours") { store.update { $0.autoStop = .never } }
-      Button("Cancel", role: .cancel) {}
-    } message: {
-      // At 8 Hours, walking away doesn't end it either.
-      if motion.isAvailable, store.preferences.motionDetection {
-        Text(
-          "The Live Activity keeps running, using your location, until you end it or 8 hours after it started. Motion Detection won’t end it."
-        )
-      } else {
-        Text(
-          "The Live Activity keeps running, using your location, until you end it or 8 hours after it started."
-        )
-      }
     }
     .navigationTitle("Live Activity")
     .navigationBarTitleDisplayMode(.inline)
@@ -149,15 +115,14 @@ struct LiveActivitySettingsView: View {
   }
 
   /// One row per choice, with a checkmark on the selected one, as on the appearance editors.
-  /// Tapping a row saves its choice, unless `select` handles it instead.
   private func choices<Value: Hashable>(
     _ choices: [Value], keyPath: WritableKeyPath<LiveActivityPreferences, Value>,
-    title: KeyPath<Value, String>, select: ((Value) -> Void)? = nil
+    title: KeyPath<Value, String>
   ) -> some View {
     ForEach(choices, id: \.self) { choice in
       let selected = store.preferences[keyPath: keyPath] == choice
       Button {
-        if let select { select(choice) } else { store.update { $0[keyPath: keyPath] = choice } }
+        store.update { $0[keyPath: keyPath] = choice }
       } label: {
         HStack {
           Text(choice[keyPath: title])

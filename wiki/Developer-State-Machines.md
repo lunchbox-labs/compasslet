@@ -291,7 +291,7 @@ keep using location without CarPlay or driving for long, which
 comes out of it. An awaited
 drive always has a running Live Activity, since without CarPlay a dismissal or failed start ends
 the drive. Once the car has shown and left, the limit is the auto-stop delay
-(`LiveActivityAutoStop`: 1, 5 or 15 minutes, or never) while the drive's Live Activity is
+(`LiveActivityAutoStop`: 1, 5 or 15 minutes, or 8 Hours, which is no delay) while the drive's Live Activity is
 `starting` or `active` (`LiveActivityStatus.isRunning`), which `DriveSessionController` reads
 through its `autoStop` closure each time it checks or sets a limit, so a change in Settings
 applies to a wait already running. A drive whose Live Activity is `dismissed` or `unavailable`

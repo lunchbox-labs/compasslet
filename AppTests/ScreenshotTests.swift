@@ -234,13 +234,6 @@ final class ScreenshotTests: XCTestCase {
         $0.autoStop = .never
       }
     },
-    // The alert that asks before Auto-Stop is set to Never, with Motion Detection on, which adds
-    // that it won't end the Live Activity.
-    Screen(name: "settings-live-activity-never-alert", scrollsInParts: false) {
-      ScreenshotTests.liveActivitySettings(motion: .authorized, confirmingNever: true) {
-        $0.motionDetection = true
-      }
-    },
     // Motion Detection on with access granted, and with access refused, which offers Settings.
     Screen(name: "settings-live-activity-motion") {
       ScreenshotTests.liveActivitySettings(motion: .authorized) { $0.motionDetection = true }
@@ -732,7 +725,7 @@ final class ScreenshotTests: XCTestCase {
   /// The Live Activity settings, with a phone that reports motion activity so that the Motion
   /// Detection section shows, which the simulator's own wouldn't.
   private static func liveActivitySettings(
-    motion access: MotionAuthorization = .notDetermined, confirmingNever: Bool = false,
+    motion access: MotionAuthorization = .notDetermined,
     _ change: (inout LiveActivityPreferences) -> Void = { _ in }
   ) -> AnyView {
     let store = LiveActivitySettingsStore(defaults: nil)
@@ -740,10 +733,7 @@ final class ScreenshotTests: XCTestCase {
     let motion = TestMotionSensor(authorization: access)
     // Asked for while undecided, access stays undecided, as while the system's prompt shows.
     motion.answer = .notDetermined
-    return AnyView(
-      NavigationStack {
-        LiveActivitySettingsView(store: store, motion: motion, confirmingNever: confirmingNever)
-      })
+    return AnyView(NavigationStack { LiveActivitySettingsView(store: store, motion: motion) })
   }
 
   private static func editor(_ option: AppearanceOption) -> AnyView {
