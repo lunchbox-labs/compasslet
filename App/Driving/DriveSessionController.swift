@@ -104,7 +104,8 @@ final class DriveSessionController {
     var liveActivity = LiveActivityStatus.starting
     var filter = TravelCourseFilter()
     var lastReading: TravelReading?
-    /// How many usable readings at driving speed have come in a row, up to the latest reading.
+    /// How many usable readings at driving speed have come in a row, up to the latest reading,
+    /// each taken after the one before and within `readingLifetime` of it.
     var drivingReadingsInARow = 0
     // Views don't observe these two, which only the intents read; a view needs a tracked one.
     /// Whether this drive has had a location reading, which shows location started.
@@ -568,12 +569,19 @@ final class DriveSessionController {
       if case .reported(let at) = session.notInUseReport, reading.timestamp > at {
         session.notInUseReport = .recovered
       }
+      let previous = session.lastReading
       session.lastReading = reading
       session.hasReceivedReading = true
       let travel = session.filter.update(reading, now: clock.now)
       publish(travel, for: session)
-      let showsDriving = travel.status == .usable && reading.isAtDrivingSpeed
-      session.drivingReadingsInARow = showsDriving ? session.drivingReadingsInARow + 1 : 0
+      if travel.status != .usable || !reading.isAtDrivingSpeed {
+        session.drivingReadingsInARow = 0
+      } else if let previous, follows(previous, reading) {
+        session.drivingReadingsInARow += 1
+      } else {
+        // The same reading delivered again, or one after a gap, starts the run again.
+        session.drivingReadingsInARow = 1
+      }
       if session.drivingReadingsInARow >= Self.drivingReadingsToShowDriving {
         // A limit already passed ends the drive, though the timer for it has yet to run.
         if endsAtLimit(session) { return }
@@ -628,7 +636,8 @@ final class DriveSessionController {
   }
 
   /// Ends the drive when the car has been away too long, or when location stopped because the
-  /// app isn't in use and no newer reading came, and reports whether it did.
+  /// app isn't in use and no newer reading came, and reports whether it did. A car's absence that
+  /// starts ahead of the clock counts from the clock's time first.
   private func endsAtLimit(_ session: DriveSession) -> Bool {
     countCarAbsenceWithinTheClock(of: session)
     if let absence = carAbsence(of: session), hasPassed(absence.limit, since: absence.since) {
@@ -677,6 +686,13 @@ final class DriveSessionController {
     case .awaited(_, let limit): session.car = .awaited(since: clock.now, limit: limit)
     case .left: session.car = .left(since: clock.now)
     }
+  }
+
+  /// Whether `reading` was taken after `previous` and within `readingLifetime` of it, so the two
+  /// belong to one run of readings.
+  private func follows(_ previous: TravelReading, _ reading: TravelReading) -> Bool {
+    let gap = reading.timestamp.timeIntervalSince(previous.timestamp)
+    return gap > 0 && gap <= Self.readingLifetime
   }
 
   /// A clock set back to before the car's absence began would put the absence past its limit at

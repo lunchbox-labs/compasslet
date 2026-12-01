@@ -1973,10 +1973,12 @@ struct CarWaitTests {
         timestamp: clock.now - age))
   }
 
-  /// Readings that show driving: as many at driving speed in a row as that takes, all taken now.
-  private func drive() {
-    for _ in 0..<DriveSessionController.drivingReadingsToShowDriving {
-      sensor.receive?(reading())
+  /// Readings that show driving: as many at driving speed in a row as that takes, taken a second
+  /// apart with the last taken now, all arriving now.
+  private func drive(speed: Double = 10, lastTakenBefore age: TimeInterval = 0) {
+    let needed = DriveSessionController.drivingReadingsToShowDriving
+    for index in 0..<needed {
+      sensor.receive?(reading(speed: speed, age: age + TimeInterval(needed - 1 - index)))
     }
   }
 
@@ -2041,11 +2043,12 @@ struct CarWaitTests {
     let start = clock.now
     await controller.startLiveActivity(carWait: shortcutWait)
     clock.run(until: start + 10 * 60)
-    for _ in 0..<10 {
+    // Taken a second apart, as readings that showed driving would be.
+    for earlier in [2.0, 1, 0] {
       sensor.receive?(
         reading(
           speed: speed, speedAccuracy: speedAccuracy, courseAccuracy: courseAccuracy,
-          horizontalAccuracy: horizontalAccuracy, age: age))
+          horizontalAccuracy: horizontalAccuracy, age: age + earlier))
     }
     await expectEnd(justAfter: start + shortcutWait)
   }
@@ -2056,10 +2059,29 @@ struct CarWaitTests {
     let start = clock.now
     await controller.startLiveActivity(carWait: shortcutWait)
     clock.run(until: start + 10 * 60)
-    for _ in 0..<DriveSessionController.drivingReadingsToShowDriving {
-      sensor.receive?(reading(speed: TravelReading.drivingSpeedMetersPerSecond + 1, age: 3))
-    }
+    drive(speed: TravelReading.drivingSpeedMetersPerSecond + 1, lastTakenBefore: 2)
     await expectEnd(justAfter: start + 10 * 60 + shortcutWait)
+  }
+
+  /// One reading delivered again and again is one reading, and a reading that comes long after a
+  /// run of them, before any timer has run to expire the last, starts a new run. Neither shows
+  /// driving.
+  @Test(arguments: [false, true])
+  func aRepeatedOrLateReadingDoesNotShowDriving(late: Bool) async {
+    let start = clock.now
+    await controller.startLiveActivity(carWait: shortcutWait)
+    clock.run(until: start + 60)
+    drive()
+    let drove = clock.now
+    if late {
+      clock.now += 10 * 60
+      sensor.receive?(reading())
+    } else {
+      clock.run(until: drove + 10 * 60)
+      let once = reading()
+      for _ in 0..<10 { sensor.receive?(once) }
+    }
+    await expectEnd(justAfter: drove + shortcutWait)
   }
 
   /// Readings at driving speed in a row, a second apart as they come, show driving once enough
@@ -2136,7 +2158,7 @@ struct CarWaitTests {
       clock.run(until: start + shortcutWait + 0.1)
       #expect(!controller.isDriving)
       // Deliveries already on their way when the drive ended, to the callback they were sent to.
-      for _ in 0..<DriveSessionController.drivingReadingsToShowDriving { receive?(reading()) }
+      for age in [2.0, 1, 0] { receive?(reading(age: age)) }
       clock.run(until: clock.now + 60)
       #expect(!controller.isDriving)
       await controller.waitForPendingOperations()

@@ -244,9 +244,9 @@ struct LiveActivityShortcutTests {
 private final class CarAudioRoute { var connected = false }
 
 /// The Start shortcut on the real drive, away from the car or as the car comes and goes, with
-/// what it says checked against when the drive ends. Where it says the drive ends after 15
-/// minutes without driving unless CarPlay connects, that wait runs from the shortcut, or from the
-/// last driving after it, whatever Auto-Stop is set to, and
+/// what it says checked against when the drive ends. Where it says the drive ends after 15 minutes
+/// without driving unless CarPlay connects, that wait runs from the shortcut, or from the last
+/// driving after it, whatever Auto-Stop is set to, and
 /// where the drive ends on Auto-Stop instead, it doesn't say so
 /// ([#357](https://github.com/lunchbox-labs/compasslet/issues/357)).
 @Suite(.timeLimit(.minutes(1))) @MainActor
@@ -357,7 +357,10 @@ struct StartShortcutAwayFromTheCarTests {
     sensor.receive?(reading())
     #expect(await shortcut.value == .startedWithoutCarPlay(shortcutWait))
     clock.run(until: clock.now + 10 * 60)
-    for _ in 0..<DriveSessionController.drivingReadingsToShowDriving { sensor.receive?(reading()) }
+    for _ in 0..<DriveSessionController.drivingReadingsToShowDriving {
+      clock.run(until: clock.now + 1)
+      sensor.receive?(reading())
+    }
     #expect(drive.isAwaitingTheCar)
     await expectEndAfterTheStartWindow(of: drive, from: clock.now)
   }

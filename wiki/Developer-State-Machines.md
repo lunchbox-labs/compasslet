@@ -140,7 +140,8 @@ A drive is the period in which travel location runs. `DriveSessionController.sta
 `liveActivityFailed` whether the last start ended because its Live Activity couldn't start,
 or `driving` with one `DriveSession` object.
 The session holds everything that belongs to one drive: `startedAt`, the course filter, the
-last reading, `drivingReadingsInARow`, `hasReceivedReading`, `notInUseReport`, `car` (its car presence),
+last reading, `drivingReadingsInARow`,
+`hasReceivedReading`, `notInUseReport`, `car` (its car presence),
 `notInUseSince`, the background time held for that wait, its heartbeat and deadline timers, and
 the drive's Live Activity status, along with `notInUseReportedAt`, a not-in-use report with no
 newer reading since while Compasslet isn't active on CarPlay. Every sensor callback, timer and
@@ -301,16 +302,18 @@ classes `usable`, so each is current and accurate enough to show, and whose spee
 speed (`TravelReading.isAtDrivingSpeed` in `Sources/CompassCore/TravelCourse.swift`: at least
 `drivingSpeedMetersPerSecond`, 4.5 m/s or about 10 mph, once its accuracy is taken off). Any
 other reading, an interruption or the last reading expiring (`expireReading`) sets the count to
-zero. From the third in a row (`drivingReadingsToShowDriving`), so that one stray speed from a
+zero, and a reading that wasn't taken after the one before and within `readingLifetime` of it
+(`follows`), such as one delivered twice or one that comes after a gap before any timer has
+expired the last, starts the count at one. From the third in a row (`drivingReadingsToShowDriving`), so that one stray speed from a
 parked phone doesn't keep a drive, each calls `countCarAbsenceFromNow`. It sets `since` to now and
 keeps the state and its limit, so an `awaited` drive still awaits the car with the same wait, as
 the Start shortcut reads it, and a `left` drive stays on auto-stop. The drive then ends once its
 limit passes with neither the car nor driving, which keeps a drive whose car never shows for as
 long as it is driven and through stops shorter than the limit. It does nothing while the car
 shows, and nothing for a drive whose Live Activity isn't running, which shows no travel and keeps
-its 60 s. A reading that comes at the limit itself still keeps the drive. One that comes after the
-limit has passed, while the timer that ends the drive has yet to run, ends the drive itself
-(`endsAtLimit`), and one sent to a drive that has ended reaches no session. Speed can't tell a car
+its 60 s. A reading that comes at the limit itself still keeps the drive. One that shows driving
+after the limit has passed, while the timer that ends the drive has yet to run, ends the drive
+itself (`endsAtLimit`), and one sent to a drive that has ended reaches no session. Speed can't tell a car
 from a train, a bus or a bicycle, so those keep a drive too, up to the eight-hour `driveLimit`.
 Nothing is saved: `since` and the count live in the session, and a process that ends loses the
 drive with them.
@@ -322,7 +325,8 @@ whose `since` is ahead of the clock from the clock's new time. That holds for an
 hasn't touched too. A clock set back to before the drive began still ends it in `beat`.
 
 `CarWaitTests` in `DriveSessionControllerTests.swift` covers driving during the wait and through
-stops, readings that don't show driving, the run of readings it takes and what breaks it, a
+stops, readings that don't show driving, the run of readings it takes and what breaks it or
+doesn't add to it, a
 reading at the limit, after it with the timer still to run, and after the end, a clock set back,
 driving after the car has left by either signal, with the Live Activity dismissed, while the car
 shows, before and after the car shows, after a Live Activity starts again, with Never and a change
