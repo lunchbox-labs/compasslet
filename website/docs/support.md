@@ -29,15 +29,18 @@ you are travelling, so it updates once the car is moving.
 **The Live Activity doesn't appear or doesn't end.** It starts when you open Compasslet on
 CarPlay and ends once the Auto-Stop time has passed after CarPlay disconnects (a minute
 unless you change it in Compasslet's Settings › Live Activity › Auto-Stop), and iOS
-decides when to show it.
+decides when to show it. If you keep driving after CarPlay disconnects, the Auto-Stop time
+starts once you stop or slow to a crawl.
 Make sure Live Activities are allowed for Compasslet in the Settings app. While CarPlay is
 connected, you can also start or end it yourself with the round play or stop button (Start
 Live Activity or End Live Activity) at the bottom right of the compass screen on iPhone. The
 stop button also shows whenever the Live Activity is running without CarPlay.
 The same actions are in the Shortcuts app, and you can ask Siri to "Start Compasslet Live
 Activity". Starting it from Shortcuts or Siri usually doesn't open Compasslet, and it ends
-after the Start Live Activity action's Wait Time, 15 minutes by default, if CarPlay isn't
-connected. You can change the Wait Time on the action in the Shortcuts app.
+after the Start Live Activity action's Wait Time, 15 minutes by default, if Compasslet doesn't
+find CarPlay and you aren't driving. You can change the Wait Time on the action in the
+Shortcuts app. Travelling faster than about 10 mph (16 km/h) by other means, such as a train or
+bus, also keeps it running. Tap the stop button or run End Live Activity to end it.
 
 ## Trouble with CarPlay?
 

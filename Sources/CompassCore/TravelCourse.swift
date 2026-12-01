@@ -28,6 +28,20 @@ public struct TravelReading: Sendable, Equatable {
   }
 }
 
+extension TravelReading {
+  /// The slowest speed that shows driving, about 10 mph (16 km/h): faster than walking and
+  /// almost all running, and slow enough that crawling traffic still reaches it now and then.
+  public static let drivingSpeedMetersPerSecond: Double = 4.5
+
+  /// Whether the speed shows driving: at least `drivingSpeedMetersPerSecond` even at the low end
+  /// of its accuracy. Speed alone can't tell a car from a train, a bus or a bicycle.
+  public var isAtDrivingSpeed: Bool {
+    speedMetersPerSecond.isFinite && speedAccuracyMetersPerSecond.isFinite
+      && speedAccuracyMetersPerSecond >= 0
+      && speedMetersPerSecond - speedAccuracyMetersPerSecond >= Self.drivingSpeedMetersPerSecond
+  }
+}
+
 /// Whether a vehicle travel direction can currently be presented. Its raw values are the Live
 /// Activity's stored content, so changing a case name breaks activities started before an update.
 public enum TravelStatus: String, Codable, Hashable, Sendable {

@@ -32,10 +32,12 @@ struct NotInUseReportWhileCarPlayIsActiveTests {
       autoStop: { .oneMinute })
   }
 
+  /// A usable reading below driving speed, so it shows that location runs without starting the
+  /// car's absence again.
   private func reading(takenAt timestamp: Date? = nil) -> TravelSensorEvent {
     .reading(
       TravelReading(
-        courseDegrees: 90, courseAccuracyDegrees: 2, speedMetersPerSecond: 10,
+        courseDegrees: 90, courseAccuracyDegrees: 2, speedMetersPerSecond: 3,
         speedAccuracyMetersPerSecond: 1, horizontalAccuracyMeters: 5,
         timestamp: timestamp ?? clock.now))
   }
@@ -1952,5 +1954,438 @@ struct CarWaitTests {
     #expect(controller.isDriving)
     activity.onDismiss?()
     #expect(!controller.isDriving)
+  }
+
+  // MARK: Driving while the car doesn't show
+
+  private let shortcutWait = DriveSessionController.shortcutCarWait
+  private let minute = DriveSessionController.carPlayAbsenceLimit
+
+  /// A reading taken now, at a city driving speed with good accuracy unless a test says otherwise.
+  private func reading(
+    speed: Double = 10, speedAccuracy: Double = 1, courseAccuracy: Double = 2,
+    horizontalAccuracy: Double = 5, age: TimeInterval = 0
+  ) -> TravelSensorEvent {
+    .reading(
+      TravelReading(
+        courseDegrees: 90, courseAccuracyDegrees: courseAccuracy, speedMetersPerSecond: speed,
+        speedAccuracyMetersPerSecond: speedAccuracy, horizontalAccuracyMeters: horizontalAccuracy,
+        timestamp: clock.now - age))
+  }
+
+  /// Readings that show driving: as many at driving speed in a row as that takes, taken a second
+  /// apart with the last taken now, all arriving now.
+  private func drive(speed: Double = 10, lastTakenBefore age: TimeInterval = 0) {
+    let needed = DriveSessionController.drivingReadingsToShowDriving
+    for index in 0..<needed {
+      sensor.receive?(reading(speed: speed, age: age + TimeInterval(needed - 1 - index)))
+    }
+  }
+
+  private func expectEnd(justAfter date: Date) async {
+    clock.run(until: date)
+    #expect(controller.isDriving)
+    clock.run(until: date + 0.1)
+    #expect(!controller.isDriving)
+    await controller.waitForPendingOperations()
+    #expect(sensor.stops == 1)
+  }
+
+  /// A CarPlay automation's start with nothing playing never sees the car
+  /// ([#374](https://github.com/lunchbox-labs/compasslet/issues/374)), so driving keeps the drive:
+  /// its wait counts from the last reading at driving speed, and it still awaits the car.
+  @Test func drivingStartsTheWaitForTheCarAgain() async {
+    let start = clock.now
+    await controller.startLiveActivity(carWait: shortcutWait)
+    clock.run(until: start + 10 * 60)
+    drive()
+    let drove = clock.now
+    #expect(controller.isAwaitingTheCar)
+    #expect(controller.carWaitDelay == shortcutWait)
+    clock.run(until: start + shortcutWait + 1)
+    #expect(controller.isDriving)
+    await expectEnd(justAfter: drove + shortcutWait)
+  }
+
+  /// A drive long past its wait keeps running while readings at driving speed come, through stops
+  /// shorter than the wait, and ends once the wait passes after the last of them.
+  @Test func drivingKeepsADriveThatNeverSeesTheCarThroughStops() async {
+    let start = clock.now
+    await controller.startLiveActivity(carWait: shortcutWait)
+    var drove = start
+    while clock.now < start + 60 * 60 {
+      // Ten minutes at driving speed, then a stop of ten minutes with slow readings.
+      for _ in 0..<600 {
+        clock.run(until: clock.now + 1)
+        sensor.receive?(reading())
+        drove = clock.now
+      }
+      for _ in 0..<600 {
+        clock.run(until: clock.now + 1)
+        sensor.receive?(reading(speed: 0, speedAccuracy: 0.5))
+      }
+      #expect(controller.isDriving)
+    }
+    await expectEnd(justAfter: drove + shortcutWait)
+  }
+
+  /// Speeds below driving speed, a speed that reaches it only within its accuracy, and readings
+  /// the travel direction wouldn't use don't show driving, however many come, so the wait runs on.
+  @Test(arguments: [
+    (4.0, 0.5, 2.0, 5.0, 0.0), (4.5, 0.5, 2.0, 5.0, 0.0), (10, 6, 2, 5, 0), (10, -1, 2, 5, 0),
+    (-1, 1, 2, 5, 0), (.nan, 1, 2, 5, 0), (10, .infinity, 2, 5, 0), (10, 1, 31, 5, 0),
+    (10, 1, 2, 51, 0), (10, 1, 2, 5, 6),
+  ])
+  func readingsThatDoNotShowDrivingLeaveTheWaitRunning(
+    speed: Double, speedAccuracy: Double, courseAccuracy: Double, horizontalAccuracy: Double,
+    age: TimeInterval
+  ) async {
+    let start = clock.now
+    await controller.startLiveActivity(carWait: shortcutWait)
+    clock.run(until: start + 10 * 60)
+    // Taken a second apart, as readings that showed driving would be.
+    for earlier in [2.0, 1, 0] {
+      sensor.receive?(
+        reading(
+          speed: speed, speedAccuracy: speedAccuracy, courseAccuracy: courseAccuracy,
+          horizontalAccuracy: horizontalAccuracy, age: age + earlier))
+    }
+    await expectEnd(justAfter: start + shortcutWait)
+  }
+
+  /// The slowest readings that show driving, at driving speed once their accuracy is taken off,
+  /// and taken a few seconds before they arrive: the wait counts from when they arrive.
+  @Test func readingsJustAtDrivingSpeedStartTheWaitAgain() async {
+    let start = clock.now
+    await controller.startLiveActivity(carWait: shortcutWait)
+    clock.run(until: start + 10 * 60)
+    drive(speed: TravelReading.drivingSpeedMetersPerSecond + 1, lastTakenBefore: 2)
+    await expectEnd(justAfter: start + 10 * 60 + shortcutWait)
+  }
+
+  /// One reading delivered again and again is one reading, and a reading that comes long after a
+  /// run of them, before any timer has run to expire the last, starts a new run. Neither shows
+  /// driving.
+  @Test(arguments: [false, true])
+  func aRepeatedOrLateReadingDoesNotShowDriving(late: Bool) async {
+    let start = clock.now
+    await controller.startLiveActivity(carWait: shortcutWait)
+    clock.run(until: start + 60)
+    drive()
+    let drove = clock.now
+    if late {
+      clock.now += 10 * 60
+      sensor.receive?(reading())
+    } else {
+      clock.run(until: drove + 10 * 60)
+      let once = reading()
+      for _ in 0..<10 { sensor.receive?(once) }
+    }
+    await expectEnd(justAfter: drove + shortcutWait)
+  }
+
+  /// Readings at driving speed in a row, a second apart as they come, show driving once enough
+  /// have come, and each one after that counts.
+  @Test func readingsAtDrivingSpeedInARowShowDriving() async {
+    let start = clock.now
+    let needed = DriveSessionController.drivingReadingsToShowDriving
+    await controller.startLiveActivity(carWait: shortcutWait)
+    clock.run(until: start + shortcutWait - 30)
+    for _ in 0..<needed {
+      clock.run(until: clock.now + 1)
+      sensor.receive?(reading())
+    }
+    clock.run(until: clock.now + 1)
+    sensor.receive?(reading())
+    let lastDrove = clock.now
+    clock.run(until: start + shortcutWait + 1)
+    #expect(controller.isDriving)
+    await expectEnd(justAfter: lastDrove + shortcutWait)
+  }
+
+  /// One stray speed, or a couple, doesn't show driving. A slower reading, an interruption or a
+  /// gap long enough for the last reading to expire starts the run of readings again, so the
+  /// readings either side of it don't add up to driving.
+  @Test(arguments: 0..<3)
+  func aBreakInTheReadingsAtDrivingSpeedStartsTheirRunAgain(breakKind: Int) async {
+    let start = clock.now
+    await controller.startLiveActivity(carWait: shortcutWait)
+    clock.run(until: start + 10 * 60)
+    func twoReadings() {
+      for _ in 0..<2 {
+        clock.run(until: clock.now + 1)
+        sensor.receive?(reading())
+      }
+    }
+    twoReadings()
+    switch breakKind {
+    case 0:
+      clock.run(until: clock.now + 1)
+      sensor.receive?(reading(speed: 3))
+    case 1: sensor.receive?(.interrupted)
+    default: clock.run(until: clock.now + DriveSessionController.readingLifetime + 1)
+    }
+    twoReadings()
+    await expectEnd(justAfter: start + shortcutWait)
+  }
+
+  /// Readings that show driving after the wait has passed, before the timer that ends the drive has
+  /// run, as after the process was held up, end the drive as that timer would have.
+  @Test func drivingAfterTheWaitHasPassedEndsTheDriveThoughItsTimerHasNotRun() async {
+    await controller.startLiveActivity(carWait: shortcutWait)
+    clock.now += shortcutWait + 60 * 60
+    drive()
+    #expect(!controller.isDriving)
+    await controller.waitForPendingOperations()
+    #expect(sensor.stops == 1)
+  }
+
+  /// The limit itself is still within the wait, so a reading at driving speed that comes as the
+  /// wait ends keeps the drive, and one that comes after the drive ended starts nothing.
+  @Test(arguments: [false, true])
+  func drivingAsTheWaitEnds(readingComesFirst: Bool) async {
+    let start = clock.now
+    await controller.startLiveActivity(carWait: shortcutWait)
+    clock.run(until: start + shortcutWait)
+    #expect(controller.isDriving)
+    let receive = sensor.receive
+    if readingComesFirst {
+      drive()
+      clock.run(until: start + shortcutWait + 60)
+      #expect(controller.isDriving)
+      await expectEnd(justAfter: start + 2 * shortcutWait)
+    } else {
+      clock.run(until: start + shortcutWait + 0.1)
+      #expect(!controller.isDriving)
+      // Deliveries already on their way when the drive ended, to the callback they were sent to.
+      for age in [2.0, 1, 0] { receive?(reading(age: age)) }
+      clock.run(until: clock.now + 60)
+      #expect(!controller.isDriving)
+      await controller.waitForPendingOperations()
+      #expect(sensor.starts == 1)
+      #expect(sensor.stops == 1)
+      #expect(activity.starts == 1)
+    }
+  }
+
+  /// Once the car has shown and left, Auto-Stop counts from the last reading at driving speed, as
+  /// when car audio drops because the music stopped, or CarPlay disconnects on the way.
+  @Test(arguments: [false, true])
+  func drivingAfterTheCarLeavesStartsAutoStopAgain(carPlaySceneLeaves: Bool) async {
+    if carPlaySceneLeaves {
+      await controller.carPlayActivated()
+      controller.carPlayResignedActive()
+      controller.carPlayDisconnected()
+    } else {
+      carAudio.connected = true
+      await controller.startLiveActivity(carWait: shortcutWait)
+      carAudio.connected = false
+      controller.carAudioChanged(connected: false)
+    }
+    let left = clock.now
+    #expect(!controller.isAwaitingTheCar)
+    clock.run(until: left + 50)
+    drive()
+    clock.run(until: left + 100)
+    drive()
+    #expect(controller.isDriving)
+    #expect(!controller.isAwaitingTheCar)
+    await expectEnd(justAfter: left + 100 + minute)
+  }
+
+  /// A drive whose Live Activity was dismissed shows nothing once the car has gone, so driving
+  /// doesn't keep it past its minute.
+  @Test func drivingDoesNotKeepADriveWithoutItsLiveActivity() async {
+    await controller.carPlayActivated()
+    activity.onDismiss?()
+    controller.carPlayResignedActive()
+    controller.carPlayDisconnected()
+    let left = clock.now
+    clock.run(until: left + 50)
+    drive()
+    #expect(controller.compactStatus == .dismissed)
+    await expectEnd(justAfter: left + minute)
+  }
+
+  /// While the car shows, driving changes nothing: its absence counts from when it leaves.
+  @Test func drivingWhileTheCarShowsLeavesAutoStopToCountFromWhenItLeaves() async {
+    carAudio.connected = true
+    await controller.startLiveActivity(carWait: shortcutWait)
+    clock.run(until: clock.now + 30 * 60)
+    drive()
+    #expect(controller.isDriving)
+    clock.run(until: clock.now + 20)
+    carAudio.connected = false
+    controller.carAudioChanged(connected: false)
+    await expectEnd(justAfter: clock.now + minute)
+  }
+
+  /// The car showing after driving ends the wait as before, in either order with a reading, and
+  /// its leaving puts the drive on Auto-Stop from then.
+  @Test(arguments: [false, true])
+  func theCarShowingAfterDrivingEndsTheWait(readingFollowsTheCar: Bool) async {
+    await controller.startLiveActivity(carWait: shortcutWait)
+    clock.run(until: clock.now + 10 * 60)
+    if !readingFollowsTheCar { drive() }
+    carAudio.connected = true
+    controller.carAudioChanged(connected: true)
+    if readingFollowsTheCar { drive() }
+    #expect(!controller.isAwaitingTheCar)
+    clock.run(until: clock.now + 2 * shortcutWait)
+    #expect(controller.isDriving)
+    carAudio.connected = false
+    controller.carAudioChanged(connected: false)
+    await expectEnd(justAfter: clock.now + minute)
+  }
+
+  /// A Live Activity started again away from the car takes its own wait from then, whatever
+  /// driving came before, and driving after it starts that wait again.
+  @Test func drivingAfterTheLiveActivityStartsAgainAwayFromTheCar() async {
+    await controller.carPlayActivated()
+    activity.onDismiss?()
+    controller.carPlayResignedActive()
+    controller.carPlayDisconnected()
+    clock.run(until: clock.now + 30)
+    drive()
+    clock.run(until: clock.now + 20)
+    let wait: TimeInterval = 5 * 60
+    await controller.startLiveActivity(carWait: wait)
+    #expect(controller.carWaitDelay == wait)
+    clock.run(until: clock.now + wait - 60)
+    drive()
+    #expect(controller.carWaitDelay == wait)
+    await expectEnd(justAfter: clock.now + wait)
+  }
+
+  /// Driving keeps a drive only while location and the drive's own limit allow it.
+  @Test func drivingKeepsNoDrivePastTheDriveLimitOrALossOfLocation() async {
+    let start = clock.now
+    await controller.startLiveActivity(carWait: shortcutWait)
+    while clock.now < start + DriveSessionController.driveLimit - 60 {
+      clock.run(until: clock.now + 60)
+      drive()
+    }
+    #expect(controller.isDriving)
+    clock.run(until: start + DriveSessionController.driveLimit)
+    #expect(!controller.isDriving)
+    await controller.waitForPendingOperations()
+
+    await controller.startLiveActivity(carWait: shortcutWait)
+    drive()
+    sensor.authorization = .denied
+    drive()
+    #expect(!controller.isDriving)
+  }
+
+  /// A clock corrected backwards after a reading at driving speed, by less or more than the gap
+  /// between readings, doesn't end a drive that is being driven: when the next check comes, here
+  /// with a reading below driving speed, the wait counts from the clock's new time.
+  @Test(arguments: [0.5, 2.0, 300.0])
+  func aClockSetBackAfterDrivingKeepsTheDrive(secondsBack: TimeInterval) async {
+    await controller.startLiveActivity(carWait: shortcutWait)
+    clock.run(until: clock.now + 10 * 60)
+    drive()
+    clock.now -= secondsBack
+    let setBack = clock.now
+    sensor.receive?(reading(speed: 0, speedAccuracy: 0.5))
+    clock.fireDue()
+    #expect(controller.isDriving)
+    #expect(controller.isAwaitingTheCar)
+    await expectEnd(justAfter: setBack + shortcutWait)
+  }
+
+  /// The same once the car has left: Auto-Stop counts from the clock's new time.
+  @Test(arguments: [false, true])
+  func aClockSetBackAfterTheCarLeavesCountsAutoStopFromThen(drivingCameFirst: Bool) async {
+    carAudio.connected = true
+    await controller.startLiveActivity(carWait: shortcutWait)
+    clock.run(until: clock.now + 10 * 60)
+    carAudio.connected = false
+    controller.carAudioChanged(connected: false)
+    if drivingCameFirst { drive() }
+    clock.now -= 10
+    let setBack = clock.now
+    sensor.receive?(reading(speed: 0, speedAccuracy: 0.5))
+    clock.fireDue()
+    #expect(controller.isDriving)
+    await expectEnd(justAfter: setBack + minute)
+  }
+
+  /// Driving doesn't keep a drive whose location has stopped: after a report that the app isn't in
+  /// use, only a newer reading does.
+  @Test(arguments: [false, true])
+  func drivingBeforeANotInUseReportDoesNotKeepTheDrive(newerReadingFollows: Bool) async {
+    await controller.startLiveActivity(carWait: shortcutWait)
+    clock.run(until: clock.now + 60)
+    drive()
+    sensor.receive?(.notInUse)
+    let reported = clock.now
+    if newerReadingFollows {
+      clock.run(until: reported + 1)
+      drive()
+    }
+    clock.run(until: reported + DriveSessionController.notInUseLimit + 0.1)
+    #expect(controller.isDriving == newerReadingFollows)
+    if newerReadingFollows { await expectEnd(justAfter: reported + 1 + shortcutWait) }
+  }
+
+  /// A change of Auto-Stop applies to a delay that driving started again, counted from the driving.
+  @Test func changingAutoStopAppliesToADelayThatDrivingStartedAgain() async {
+    @MainActor final class Choice { var autoStop = LiveActivityAutoStop.oneMinute }
+    let carAudio = carAudio, choice = Choice()
+    let controller = DriveSessionController(
+      sensor: sensor, activity: activity, clock: clock, carAudioRoute: { carAudio.connected },
+      autoStop: { choice.autoStop })
+    carAudio.connected = true
+    await controller.startLiveActivity(carWait: shortcutWait)
+    carAudio.connected = false
+    controller.carAudioChanged(connected: false)
+    clock.run(until: clock.now + 30)
+    drive()
+    let drove = clock.now
+    choice.autoStop = .fiveMinutes
+    clock.run(until: drove + 5 * 60)
+    #expect(controller.isDriving)
+    clock.run(until: drove + 5 * 60 + 0.1)
+    #expect(!controller.isDriving)
+  }
+
+  /// With Auto-Stop at Never nothing counts the car's absence once it has left, and driving
+  /// doesn't bring a limit back. A time chosen later counts from the last driving.
+  @Test func drivingWithAutoStopAtNeverLeavesTheDriveWithoutALimit() async {
+    @MainActor final class Choice { var autoStop = LiveActivityAutoStop.never }
+    let carAudio = carAudio, choice = Choice()
+    let controller = DriveSessionController(
+      sensor: sensor, activity: activity, clock: clock, carAudioRoute: { carAudio.connected },
+      autoStop: { choice.autoStop })
+    carAudio.connected = true
+    await controller.startLiveActivity(carWait: shortcutWait)
+    carAudio.connected = false
+    controller.carAudioChanged(connected: false)
+    drive()
+    clock.run(until: clock.now + 2 * 60 * 60)
+    #expect(controller.isDriving)
+    drive()
+    let drove = clock.now
+    choice.autoStop = .oneMinute
+    clock.run(until: drove + minute)
+    #expect(controller.isDriving)
+    clock.run(until: drove + minute + 0.1)
+    #expect(!controller.isDriving)
+  }
+
+  /// Driving after a report that the app isn't in use, made while Compasslet was active on
+  /// CarPlay, shows that location still runs once CarPlay has disconnected, and Auto-Stop then
+  /// counts from the driving.
+  @Test func drivingAfterANotInUseReportAndADisconnectCountsAutoStopFromTheDriving() async {
+    await controller.carPlayActivated()
+    sensor.receive?(.notInUse)
+    controller.carPlayDisconnected()
+    let left = clock.now
+    clock.run(until: left + 10)
+    drive()
+    clock.run(until: left + DriveSessionController.notInUseLimit + 1)
+    #expect(controller.isDriving)
+    await expectEnd(justAfter: left + 10 + minute)
   }
 }

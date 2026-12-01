@@ -55,7 +55,9 @@ final class DriveSessionController {
     /// Whether the activity is showing or about to, so it gets the drive's presentations.
     var isRunning: Bool { self == .starting || self == .active }
   }
-  /// Whether a drive's car shows, and how its absence ends the drive.
+  /// Whether a drive's car shows, and how its absence ends the drive. An absence counts from
+  /// `since`: when it began, or the latest reading that showed driving since then while the
+  /// drive's Live Activity runs (`countCarAbsenceFromNow`).
   private enum CarPresence {
     case present
     /// The drive, or the latest start of its Live Activity, came away from the car, which hasn't
@@ -102,6 +104,9 @@ final class DriveSessionController {
     var liveActivity = LiveActivityStatus.starting
     var filter = TravelCourseFilter()
     var lastReading: TravelReading?
+    /// How many usable readings at driving speed have come in a row, up to the latest reading,
+    /// each taken after the one before and within `readingLifetime` of it.
+    var drivingReadingsInARow = 0
     // Views don't observe these two, which only the intents read; a view needs a tracked one.
     /// Whether this drive has had a location reading, which shows location started.
     var hasReceivedReading = false
@@ -150,8 +155,8 @@ final class DriveSessionController {
   var isDriving: Bool { current != nil }
 
   /// Whether the drive, or the latest start of its Live Activity, came away from the car, which
-  /// hasn't shown since, so the drive ends after the start window unless CarPlay or car audio
-  /// connects. Shortcuts read it, not views.
+  /// hasn't shown since, so the drive ends once the start window passes without driving unless
+  /// CarPlay or car audio connects. Shortcuts read it, not views.
   var isAwaitingTheCar: Bool {
     guard let session = current, case .awaited = session.car else { return false }
     return true
@@ -194,14 +199,18 @@ final class DriveSessionController {
   /// shortcut's Wait Time option says otherwise (`ShortcutCarWait`). A CarPlay automation usually
   /// runs it while CarPlay is connected, but without Compasslet's CarPlay scene the app sees the
   /// car only through the audio route, which iOS often doesn't report to a background app while
-  /// nothing plays. So the drive allows for a parked start before it treats the car as gone. No
-  /// choice is unlimited, so a start away from the car doesn't keep using location for long without
-  /// CarPlay ([#334](https://github.com/lunchbox-labs/compasslet/issues/334)).
+  /// nothing plays. So the drive allows for a parked start before it treats the car as gone, and
+  /// driving starts the wait again (`countCarAbsenceFromNow`). No choice is unlimited, so a start
+  /// away from the car doesn't keep using location for long without CarPlay or driving
+  /// ([#334](https://github.com/lunchbox-labs/compasslet/issues/334)).
   static let shortcutCarWait = ShortcutCarWait.standard.delay
   /// How long a drive waits for a reading after location reports that the app isn't in use
   /// before it ends, since the report can arrive while readings still flow and readings can be
   /// sparse where GPS is weak, such as in a garage. It stays within the background time iOS gives.
   static let notInUseLimit: TimeInterval = 15
+  /// How many usable readings at driving speed in a row show driving, so one stray speed from a
+  /// parked phone doesn't keep a drive.
+  static let drivingReadingsToShowDriving = 3
   /// How long a reading shows travel before it counts as old.
   static let readingLifetime = CompassSample.travelLifetime
   /// How long a drive runs at most.
@@ -336,8 +345,8 @@ final class DriveSessionController {
   /// The manual fallback for when the automatic CarPlay start doesn't produce a Live Activity.
   /// With no drive running, it starts one. During a drive whose Live Activity was dismissed or
   /// couldn't start, it starts only the Live Activity again. Either way, started away from the
-  /// car, the drive ends unless CarPlay connects within `carWait`: the absence limit, or
-  /// the Wait Time from the Start shortcut.
+  /// car, the drive ends once `carWait` passes without driving unless CarPlay connects: the
+  /// absence limit, or the Wait Time from the Start shortcut.
   /// Call it from the foreground app or a Live Activity intent, because ActivityKit only starts
   /// activities there.
   func startLiveActivity(carWait: TimeInterval = DriveSessionController.carPlayAbsenceLimit) async {
@@ -541,6 +550,7 @@ final class DriveSessionController {
       session.notInUseReportedAt = clock.now
     case .interrupted:
       session.lastReading = nil
+      session.drivingReadingsInARow = 0
       if session.liveActivity.isRunning { activity.invalidateReading() }
       publish(session.filter.update(nil, now: clock.now), for: session)
     case .reading(let reading):
@@ -559,9 +569,24 @@ final class DriveSessionController {
       if case .reported(let at) = session.notInUseReport, reading.timestamp > at {
         session.notInUseReport = .recovered
       }
+      let previous = session.lastReading
       session.lastReading = reading
       session.hasReceivedReading = true
-      publish(session.filter.update(reading, now: clock.now), for: session)
+      let travel = session.filter.update(reading, now: clock.now)
+      publish(travel, for: session)
+      if travel.status != .usable || !reading.isAtDrivingSpeed {
+        session.drivingReadingsInARow = 0
+      } else if let previous, follows(previous, reading) {
+        session.drivingReadingsInARow += 1
+      } else {
+        // The same reading delivered again, or one after a gap, starts the run again.
+        session.drivingReadingsInARow = 1
+      }
+      if session.drivingReadingsInARow >= Self.drivingReadingsToShowDriving {
+        // A limit already passed ends the drive, though the timer for it has yet to run.
+        if endsAtLimit(session) { return }
+        countCarAbsenceFromNow(for: session)
+      }
       armDeadline(for: session)
     }
     changes.signal()
@@ -611,8 +636,10 @@ final class DriveSessionController {
   }
 
   /// Ends the drive when the car has been away too long, or when location stopped because the
-  /// app isn't in use and no newer reading came, and reports whether it did.
+  /// app isn't in use and no newer reading came, and reports whether it did. A car's absence that
+  /// starts ahead of the clock counts from the clock's time first.
   private func endsAtLimit(_ session: DriveSession) -> Bool {
+    countCarAbsenceWithinTheClock(of: session)
     if let absence = carAbsence(of: session), hasPassed(absence.limit, since: absence.since) {
       stopDrive()
       return true
@@ -625,12 +652,12 @@ final class DriveSessionController {
     return false
   }
 
-  /// How long the car can stay away, and since when it has: the start window for a drive, or a
-  /// Live Activity start, away from it, or the auto-stop delay once it has left. Nil while the car
-  /// shows, or once it has left when auto-stop is never. Auto-stop keeps only a drive whose Live
-  /// Activity is starting or showing; one whose Live Activity was dismissed or couldn't start
-  /// shows nothing once the car has gone, so it ends after the standard minute whatever auto-stop
-  /// is set to.
+  /// How long the car can stay away, and since when it has, or since the latest driving that
+  /// started the count again: the start window for a drive, or a Live Activity start, away from
+  /// it, or the auto-stop delay once it has left. Nil while the car shows, or once it has left
+  /// when auto-stop is never. Auto-stop keeps only a drive whose Live Activity is starting or
+  /// showing; one whose Live Activity was dismissed or couldn't start shows nothing once the car
+  /// has gone, so it ends after the standard minute whatever auto-stop is set to.
   private func carAbsence(of session: DriveSession) -> (since: Date, limit: TimeInterval)? {
     switch session.car {
     case .present:
@@ -645,12 +672,51 @@ final class DriveSessionController {
     }
   }
 
+  /// Usable readings at driving speed, `drivingReadingsToShowDriving` in a row, show that the
+  /// drive goes on though the car doesn't show. Without Compasslet's CarPlay scene the car shows
+  /// only through the audio route, which iOS often doesn't report while nothing plays
+  /// ([#374](https://github.com/lunchbox-labs/compasslet/issues/374)). So the car's absence counts
+  /// from each reading that shows driving, and the drive ends once its limit passes with neither
+  /// the car nor driving. A drive whose Live Activity isn't running shows no travel, so its limit
+  /// runs on.
+  private func countCarAbsenceFromNow(for session: DriveSession) {
+    guard session.liveActivity.isRunning else { return }
+    switch session.car {
+    case .present: break
+    case .awaited(_, let limit): session.car = .awaited(since: clock.now, limit: limit)
+    case .left: session.car = .left(since: clock.now)
+    }
+  }
+
+  /// Whether `reading` was taken after `previous` and within `readingLifetime` of it, so the two
+  /// belong to one run of readings.
+  private func follows(_ previous: TravelReading, _ reading: TravelReading) -> Bool {
+    let gap = reading.timestamp.timeIntervalSince(previous.timestamp)
+    return gap > 0 && gap <= Self.readingLifetime
+  }
+
+  /// A clock set back to before the car's absence began would put the absence past its limit at
+  /// once (`hasPassed`). Driving sets that time on every reading, so even a small correction to
+  /// the clock would end a drive that is being driven. The absence counts from the clock's new
+  /// time instead; a clock set back to before the drive began still ends it (`beat`).
+  private func countCarAbsenceWithinTheClock(of session: DriveSession) {
+    let now = clock.now
+    switch session.car {
+    case .awaited(let since, let limit) where since > now:
+      session.car = .awaited(since: now, limit: limit)
+    case .left(let since) where since > now:
+      session.car = .left(since: now)
+    default: break
+    }
+  }
+
   private func expireReading(of session: DriveSession) {
     guard let reading = session.lastReading,
       hasPassed(Self.readingLifetime, since: reading.timestamp)
     else { return }
     publish(session.filter.update(nil, now: clock.now), for: session)
     session.lastReading = nil
+    session.drivingReadingsInARow = 0
   }
 
   /// Sets a timer for the next limit, so each one ends on time rather than at the next beat.

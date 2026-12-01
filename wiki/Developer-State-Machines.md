@@ -12,7 +12,10 @@ Open failure states are listed here and under their machine, each tracked as an 
 
 - [#374](https://github.com/lunchbox-labs/compasslet/issues/374): a drive started from a
   CarPlay automation, without Compasslet's CarPlay scene, can end while CarPlay is connected,
-  because the audio route that shows the car isn't reported while nothing plays. See
+  because the audio route that shows the car isn't reported while nothing plays. Driving
+  keeps such a drive, so it ends only once it has stood still, or moved slower than driving
+  speed, for its whole wait. Once something has played through the car and stopped, the drive
+  counts the car as gone, and that wait is the auto-stop delay, a minute by default. See
   [Car presence](#car-presence-and-the-absence-limit).
 
 These are fixed:
@@ -137,7 +140,8 @@ A drive is the period in which travel location runs. `DriveSessionController.sta
 `liveActivityFailed` whether the last start ended because its Live Activity couldn't start,
 or `driving` with one `DriveSession` object.
 The session holds everything that belongs to one drive: `startedAt`, the course filter, the
-last reading, `hasReceivedReading`, `notInUseReport`, `car` (its car presence),
+last reading, `drivingReadingsInARow`,
+`hasReceivedReading`, `notInUseReport`, `car` (its car presence),
 `notInUseSince`, the background time held for that wait, its heartbeat and deadline timers, and
 the drive's Live Activity status, along with `notInUseReportedAt`, a not-in-use report with no
 newer reading since while Compasslet isn't active on CarPlay. Every sensor callback, timer and
@@ -185,7 +189,8 @@ deadline timer and starts the Live Activity.
 - setup leaving `ready`, from a refresh, a sensor event or `authorizationLost`;
 - eight hours since `startedAt`, or a clock that moved backwards (`driveLimit`, `beat`);
 - the car's absence: the start window for a drive started away from the car, or the
-  auto-stop delay once the car has left (`endsAtLimit`, see below);
+  auto-stop delay once the car has left, either counted again from driving (`endsAtLimit`, see
+  below);
 - location reporting `notInUse` while Compasslet isn't active on CarPlay, or the CarPlay scene
   resigning after such a report while it was active, with no newer reading within 15 s
   (`notInUseLimit`, `endsAtLimit`; see [Background start intent](#background-start-intent));
@@ -219,17 +224,20 @@ run while a drive does, both in process, so they only advance while the process 
 - One deadline timer (`armDeadline`, `deadlineCame`) fires at the first moment past the
   earliest of the car's absence limit, the not-in-use limit and the reading's 5 s lifetime, so
   each takes effect on time rather than at the next heartbeat. A change that moves a limit later,
-  such as a longer auto-stop chosen during the wait, leaves the earlier timer, which sets the
-  next one when it fires; a shorter one chosen during the wait takes effect at the next
-  heartbeat, which sets the timer again. A clock already before a limit's start makes it due at
-  once.
+  such as a longer auto-stop chosen during the wait or driving that starts the car's absence
+  again, leaves the earlier timer, which sets the next one when it fires; a shorter one chosen
+  during the wait takes effect at the next heartbeat, which sets the timer again. A clock already
+  before a limit's start makes it due at once, except for the car's absence, which then counts
+  from the clock's new time (see [Car presence](#car-presence-and-the-absence-limit)).
 
 ## Car presence and the absence limit
 
 Two signals show the car: Compasslet's CarPlay scene (`isCarPlayConnected`) and the iPhone
 audio route going to CarPlay (`isCarAudioConnected`, from `CarAudioRouteMonitor` and re-read
 by `refreshCarAudio` on every heartbeat in `beat` and when a drive's Live Activity starts again).
-A drive started from a CarPlay automation may only ever see the audio route.
+A drive started from a CarPlay automation may only ever see the audio route, and not even that
+while nothing plays. So a third signal, driving, doesn't show the car but starts its absence
+again: readings at driving speed in a row while the car doesn't show.
 
 ```mermaid
 stateDiagram-v2
@@ -237,11 +245,13 @@ stateDiagram-v2
     [*] --> Present: drive starts with CarPlay or car audio
     [*] --> Awaited: drive starts with neither
     Awaited --> Present: CarPlay connects or car audio returns
-    Awaited --> Ended: its wait passes without the car (60 s, or the Wait Time the Start shortcut sets)
+    Awaited --> Awaited: readings at driving speed start its wait again
+    Awaited --> Ended: its wait passes without the car or driving (60 s, or the Wait Time the Start shortcut sets)
     Present --> Left: CarPlay disconnects without car audio, or car audio drops without CarPlay
     Left --> Present: CarPlay connects or car audio returns
     Left --> Awaited: Live Activity started again with neither
-    Left --> Ended: auto-stop delay passes while the Live Activity runs (never, with Never)
+    Left --> Left: readings at driving speed start the auto-stop delay again, while the Live Activity runs
+    Left --> Ended: auto-stop delay passes without driving while the Live Activity runs (never, with Never)
     Left --> Ended: 60 s while the Live Activity is dismissed or couldn't start
 ```
 
@@ -262,9 +272,10 @@ nothing plays. The drive then counts as away from the car though it isn't, and t
 gives a parked start time for the car to show. That is an open failure state
 ([#374](https://github.com/lunchbox-labs/compasslet/issues/374)): a parked wait past the shortcut's
 Wait Time still ends the drive. No choice is unlimited, so a start away from the car doesn't
-keep using location without CarPlay for long, which
+keep using location without CarPlay or driving for long, which
 [#334](https://github.com/lunchbox-labs/compasslet/issues/334) holds back. The wait counts from
-`startedAt`, so a background start's location wait of up to 5 s comes out of it. An awaited
+`startedAt` until driving starts it again, so a background start's location wait of up to 5 s
+comes out of it. An awaited
 drive always has a running Live Activity, since without CarPlay a dismissal or failed start ends
 the drive. Once the car has shown and left, the limit is the auto-stop delay
 (`LiveActivityAutoStop`: 1, 5 or 15 minutes, or never) while the drive's Live Activity is
@@ -284,6 +295,42 @@ ends the drive for the car's absence: it runs until it is ended, its Live Activi
 `driveLimit` passes.
 The deadline timer ends the drive at the first moment past the limit, and every heartbeat
 checks it too.
+
+Driving starts either absence again. `receive` counts the readings in a row
+(`DriveSession.drivingReadingsInARow`) that the [travel course filter](#travel-course-filter)
+classes `usable`, so each is current and accurate enough to show, and whose speed is at driving
+speed (`TravelReading.isAtDrivingSpeed` in `Sources/CompassCore/TravelCourse.swift`: at least
+`drivingSpeedMetersPerSecond`, 4.5 m/s or about 10 mph, once its accuracy is taken off). Any
+other reading, an interruption or the last reading expiring (`expireReading`) sets the count to
+zero, and a reading that wasn't taken after the one before and within `readingLifetime` of it
+(`follows`), such as one delivered twice or one that comes after a gap before any timer has
+expired the last, starts the count at one. From the third in a row (`drivingReadingsToShowDriving`), so that one stray speed from a
+parked phone doesn't keep a drive, each calls `countCarAbsenceFromNow`. It sets `since` to now and
+keeps the state and its limit, so an `awaited` drive still awaits the car with the same wait, as
+the Start shortcut reads it, and a `left` drive stays on auto-stop. The drive then ends once its
+limit passes with neither the car nor driving, which keeps a drive whose car never shows for as
+long as it is driven and through stops shorter than the limit. It does nothing while the car
+shows, and nothing for a drive whose Live Activity isn't running, which shows no travel and keeps
+its 60 s. A reading that comes at the limit itself still keeps the drive. One that shows driving
+after the limit has passed, while the timer that ends the drive has yet to run, ends the drive
+itself (`endsAtLimit`), and one sent to a drive that has ended reaches no session. Speed can't tell a car
+from a train, a bus or a bicycle, so those keep a drive too, up to the eight-hour `driveLimit`.
+Nothing is saved: `since` and the count live in the session, and a process that ends loses the
+drive with them.
+
+Because driving sets `since` about once a second, a clock corrected backwards by even a second
+would otherwise put the absence past its limit (`hasPassed`) and end a drive that is being
+driven. So `endsAtLimit` first calls `countCarAbsenceWithinTheClock`, which counts an absence
+whose `since` is ahead of the clock from the clock's new time. That holds for an absence driving
+hasn't touched too. A clock set back to before the drive began still ends it in `beat`.
+
+`CarWaitTests` in `DriveSessionControllerTests.swift` covers driving during the wait and through
+stops, readings that don't show driving, the run of readings it takes and what breaks it or
+doesn't add to it, a
+reading at the limit, after it with the timer still to run, and after the end, a clock set back,
+driving after the car has left by either signal, with the Live Activity dismissed, while the car
+shows, before and after the car shows, after a Live Activity starts again, with Never and a change
+of auto-stop, after a not-in-use report, and up to the drive limit and a loss of location.
 
 The choice is stored with the update frequency as `LiveActivityPreferences` (in
 `Sources/CompassCore/LiveActivityPreferences.swift`) by `LiveActivitySettingsStore`
@@ -529,8 +576,8 @@ stateDiagram-v2
 
 `LiveActivityShortcut.start` asks for the shortcut's `carWait` on both of its starts.
 `LiveActivityShortcut.outcome(of:)` answers `startedWithoutCarPlay` with the drive's wait
-(`DriveSessionController.carWaitDelay`), whose dialog says the drive ends in that time unless
-CarPlay connects, only while the drive awaits the car
+(`DriveSessionController.carWaitDelay`), whose dialog says the drive ends after that time
+without driving unless CarPlay connects, only while the drive awaits the car
 (`DriveSessionController.isAwaitingTheCar`, true for `awaited`), read when the run ends rather
 than from the connection flags, since the car can come or go during the run. A new drive started
 away from the car starts `awaited`, and a kept drive whose Live Activity the intent starts again
@@ -544,8 +591,8 @@ Auto-Stop is set to ([#357](https://github.com/lunchbox-labs/compasslet/issues/3
 real controller for a kept drive with Auto-Stop at 1 minute and Never, car audio found or gone
 at the start, the car connecting after it, CarPlay disconnecting during the restart, car audio
 dropping during the wait for location, the Live Activity dismissed again, and a new drive, each
-checked to run past the app's minute to the end of the 15 minutes, and starts whose shortcuts set
-shorter Wait Times, one after another. `CarWaitTests` in
+checked to run past the app's minute to the end of the 15 minutes, driving that starts the wait
+again, and starts whose shortcuts set shorter Wait Times, one after another. `CarWaitTests` in
 `DriveSessionControllerTests.swift` covers the wait on the controller: the minute and the
 shortcut's wait, car audio during the wait, a Live Activity started again away from the car with
 the shortcut's wait, and a dismissal during it.

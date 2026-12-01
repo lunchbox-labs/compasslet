@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated November 30, 2026_
+_Last updated December 1, 2026_
 
 The Compasslet app does not collect personal information. It has no account,
 advertising, analytics or tracking, and the app sends no data to Lunchbox Labs. Lunchbox
@@ -19,9 +19,14 @@ Activity, a minute after CarPlay disconnects (you can choose a longer time, or N
 Compasslet's Settings › Live Activity › Auto-Stop), after the Start Live Activity action's Wait
 Time (15 minutes unless you choose a shorter time on the action in the Shortcuts app) when it
 starts from Shortcuts or Siri and CarPlay isn't connected, when location access or Precise
-Location is turned off, or after 8 hours. Dismissing the Live Activity stops location use unless
-Compasslet is connected on CarPlay, where travel direction continues until a minute after
-CarPlay disconnects, or until you end it.
+Location is turned off, or after 8 hours. While Compasslet doesn't find CarPlay, the Auto-Stop
+time and the Wait Time start again each time your speed shows that you are driving, faster than
+about 10 mph (16 km/h), so the Live Activity and its location use continue while you drive and
+end once that time passes after you stop. Speed alone can't tell a car from a train, a bus or a
+bicycle, so location use continues on those too, for up to 8 hours or until you end the Live
+Activity. Dismissing the Live Activity stops location use unless Compasslet is connected on
+CarPlay, where travel direction continues until a minute after CarPlay disconnects, or until
+you end it.
 
 Apart from the nearest-city lookup below, location is used only on your device as it
 arrives. Compasslet does not save location or route history. The Live Activity shows

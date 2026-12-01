@@ -41,6 +41,26 @@ struct TravelCourseTests {
       ).status == .usable)
   }
 
+  @Test func drivingSpeedIsReachedOnlyOnceItsAccuracyIsTakenOff() {
+    let driving = TravelReading.drivingSpeedMetersPerSecond
+    #expect(reading(speed: driving, speedAccuracy: 0).isAtDrivingSpeed)
+    #expect(reading(speed: driving + 1, speedAccuracy: 1).isAtDrivingSpeed)
+    #expect(reading(speed: 30, speedAccuracy: 2).isAtDrivingSpeed)
+    #expect(!reading(speed: driving.nextDown, speedAccuracy: 0).isAtDrivingSpeed)
+    #expect(!reading(speed: driving + 1, speedAccuracy: 1.001).isAtDrivingSpeed)
+    // A brisk walk and a jog.
+    #expect(!reading(speed: 1.8, speedAccuracy: 0.3).isAtDrivingSpeed)
+    #expect(!reading(speed: 3.5, speedAccuracy: 0.5).isAtDrivingSpeed)
+  }
+
+  @Test func aSpeedOrAccuracyThatIsNotAMeasurementNeverShowsDriving() {
+    let invalid = [-1.0, Double.nan, Double.infinity, -Double.infinity]
+    for value in invalid {
+      #expect(!reading(speed: value, speedAccuracy: 1).isAtDrivingSpeed)
+      #expect(!reading(speed: 30, speedAccuracy: value).isAtDrivingSpeed)
+    }
+  }
+
   @Test func rejectsInvalidCourseAndAccuracyWithoutBearing() {
     let invalid = [-1.0, Double.nan, Double.infinity, -Double.infinity]
     var cases = invalid.map { reading(course: $0) }
