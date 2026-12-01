@@ -50,9 +50,16 @@ struct LiveActivitySettingsView: View {
       Button("Use Never") { store.update { $0.autoStop = .never } }
       Button("Cancel", role: .cancel) {}
     } message: {
-      Text(
-        "The Live Activity keeps running, using your location, until you end it or it reaches the 8-hour limit."
-      )
+      // Under Never, walking away doesn't end it either.
+      if store.preferences.motionDetection {
+        Text(
+          "The Live Activity keeps running, using your location, until you end it or 8 hours after it started. Motion Detection won’t end it."
+        )
+      } else {
+        Text(
+          "The Live Activity keeps running, using your location, until you end it or 8 hours after it started."
+        )
+      }
     }
     .navigationTitle("Live Activity")
     .navigationBarTitleDisplayMode(.inline)
