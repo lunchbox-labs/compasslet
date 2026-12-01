@@ -2546,6 +2546,48 @@ struct MotionDetectionTests {
     await expectEnd(justAfter: clock.now + minute)
   }
 
+  /// iOS reports one disconnect to the scene and to car audio in either order, and it is certain
+  /// either way: sitting in the parked car gets Auto-Stop and no more.
+  @Test(arguments: [false, true])
+  func aDisconnectIsCertainWhicheverSignalComesFirst(sceneFirst: Bool) async {
+    choices.carAudio = true
+    await controller.carPlayActivated()
+    motion.send(driving)
+    clock.run(until: clock.now + 10 * 60)
+    motion.send(stoppedAtALight)
+    controller.carPlayResignedActive()
+    if sceneFirst {
+      controller.carPlayDisconnected()
+      clock.run(until: clock.now + 2)
+      setCarAudio(false)
+    } else {
+      setCarAudio(false)
+      clock.run(until: clock.now + 2)
+      controller.carPlayDisconnected()
+    }
+    await expectEnd(justAfter: clock.now + minute)
+  }
+
+  /// A car that is driven on after the scene disconnected hasn't been left, as after wireless
+  /// CarPlay drops, so its next stop is a guess again and gets the allowance.
+  @Test func drivingOnAfterTheSceneDisconnectsMakesTheNextStopAGuess() async {
+    await controller.carPlayActivated()
+    motion.send(driving)
+    clock.run(until: clock.now + 10 * 60)
+    controller.carPlayResignedActive()
+    controller.carPlayDisconnected()
+    var drove = clock.now
+    for _ in 0..<5 {
+      clock.run(until: clock.now + 1)
+      sensor.receive?(reading())
+      drove = clock.now
+    }
+    motion.send(stoppedAtALight)
+    clock.run(until: drove + minute + 1)
+    #expect(controller.isDriving)
+    await expectEnd(justAfter: drove + stopAllowance)
+  }
+
   /// Car audio stopping is a guess even on a drive the scene joined: after the scene has gone while
   /// car audio still showed the car, as when iOS closes it, audio pausing at a light gets the
   /// allowance.
@@ -2621,6 +2663,19 @@ struct MotionDetectionTests {
     #expect(controller.isAwaitingTheCar)
     await expectEnd(justAfter: leftTheCar + onFootLimit)
     #expect(!motion.isRunning)
+  }
+
+  /// Walking away during a stop that has outlasted Auto-Stop, as the allowance lets it, still
+  /// gets its minute, in which a vehicle showing again can correct a wrong reading. Late in the
+  /// allowance, the drive ends when the allowance does.
+  @Test(arguments: [3.0, 4.5])
+  func walkingDuringTheStopAllowanceGetsAMinuteWithinIt(minutesStopped: Double) async {
+    let left = await startThenLoseCarAudio()
+    motion.send(stoppedAtALight)
+    clock.run(until: left + minutesStopped * 60)
+    motion.send(walking)
+    #expect(controller.isDriving)
+    await expectEnd(justAfter: min(clock.now + onFootLimit, left + stopAllowance))
   }
 
   /// On foot can only bring the end earlier. Walking that starts late in Auto-Stop's minute, after

@@ -122,6 +122,9 @@ final class DriveSessionController {
     /// Whether the car shows, and since when it hasn't while neither CarPlay nor car audio is
     /// connected.
     var car = CarPresence.present
+    /// When Compasslet's CarPlay scene disconnected while car audio still showed the car, until
+    /// the scene connects again.
+    var sceneDisconnectedAt: Date?
     /// Whether the drive reads motion activity, and what it last showed.
     var motionReading = MotionReading.unread
     var readsMotion: Bool { motionReading != .unread }
@@ -234,6 +237,9 @@ final class DriveSessionController {
   /// Compasslet's CarPlay scene never joined, while motion activity shows the vehicle: long enough
   /// for a traffic light or a level crossing, whatever Auto-Stop or the Wait Time is set to.
   static let vehicleStopAllowance: TimeInterval = 5 * 60
+  /// How soon after Compasslet's CarPlay scene disconnects car audio stopping still counts as the
+  /// same disconnect, since iOS reports the two in either order.
+  static let sceneAndAudioGap: TimeInterval = 5
   /// How long a drive runs at most once motion activity shows its owner on foot after a vehicle,
   /// while the car doesn't show.
   static let onFootLimit: TimeInterval = 60
@@ -348,6 +354,7 @@ final class DriveSessionController {
   func carPlayConnected() {
     isCarPlayConnected = true
     current?.car = .present
+    current?.sceneDisconnectedAt = nil
     changes.signal()
   }
 
@@ -359,7 +366,10 @@ final class DriveSessionController {
     if connected {
       session.car = .present
     } else if !isCarPlayConnected, case .present = session.car {
-      session.car = .left(since: clock.now, sceneDisconnected: false)
+      // Audio that stops just after the scene disconnected is the same disconnect.
+      let withTheScene =
+        session.sceneDisconnectedAt.map { !hasPassed(Self.sceneAndAudioGap, since: $0) } ?? false
+      session.car = .left(since: clock.now, sceneDisconnected: withTheScene)
       armDeadline(for: session)
     }
   }
@@ -496,7 +506,10 @@ final class DriveSessionController {
     // resigning again changes nothing.
     carPlayResignedActive()
     isCarPlayConnected = false
-    guard let session = current, !isCarAudioConnected, case .present = session.car else {
+    guard let session = current, case .present = session.car else { return }
+    guard !isCarAudioConnected else {
+      // Car audio still shows the car. If it stops within moments, that was the car leaving.
+      session.sceneDisconnectedAt = clock.now
       return
     }
     session.car = .left(since: clock.now, sceneDisconnected: true)
@@ -627,7 +640,7 @@ final class DriveSessionController {
       if session.drivingReadingsInARow >= Self.drivingReadingsToShowDriving {
         // A limit already passed ends the drive, though the timer for it has yet to run.
         if endsAtLimit(session) { return }
-        countCarAbsenceFromNow(for: session)
+        countCarAbsenceFromNow(for: session, drivingShows: true)
         // Driving shows that a reading of walking was wrong, or that its owner drove on.
         if case .onFoot = session.motion { setMotion(.unknown, for: session) }
       }
@@ -695,7 +708,9 @@ final class DriveSessionController {
     let previous = session.motion
     guard session.readsMotion, motion != previous else { return }
     session.motionReading = .read(motion)
-    if motion.isInVehicle, !previous.isInVehicle { countCarAbsenceFromNow(for: session) }
+    if motion.isInVehicle, !previous.isInVehicle {
+      countCarAbsenceFromNow(for: session, drivingShows: false)
+    }
     // Being on foot can bring the end earlier than the timer already set.
     if session === current { armDeadline(for: session) }
   }
@@ -761,7 +776,7 @@ final class DriveSessionController {
   /// `vehicleStopAllowance`, since a stop at a light shouldn't end the drive. One that Compasslet's
   /// CarPlay scene showed by disconnecting keeps its limit. On foot after a vehicle, the
   /// drive gets at most `onFootLimit` from when its owner left, or from the latest sign of the car
-  /// after that, and never ends later than it would have without motion.
+  /// after that, and never ends later than it would have in the vehicle.
   private func carAbsence(of session: DriveSession) -> (since: Date, limit: TimeInterval)? {
     let absence: (since: Date, limit: TimeInterval)
     let isCertain: Bool
@@ -779,18 +794,21 @@ final class DriveSessionController {
       absence = (since: since, limit: delay)
       isCertain = sceneDisconnected
     }
+    let inVehicle =
+      isCertain
+      ? absence : (since: absence.since, limit: max(absence.limit, Self.vehicleStopAllowance))
     switch session.motion {
     case .unknown:
       return absence
     case .inVehicle:
-      guard !isCertain else { return absence }
-      return (since: absence.since, limit: max(absence.limit, Self.vehicleStopAllowance))
+      return inVehicle
     case .onFoot(let since):
+      // On foot follows being in a vehicle, so the drive had the vehicle's time until then.
       let onFoot = (since: max(absence.since, since), limit: min(absence.limit, Self.onFootLimit))
       let endsLater =
         onFoot.since.addingTimeInterval(onFoot.limit)
-        > absence.since.addingTimeInterval(absence.limit)
-      return endsLater ? absence : onFoot
+        > inVehicle.since.addingTimeInterval(inVehicle.limit)
+      return endsLater ? inVehicle : onFoot
     }
   }
 
@@ -801,13 +819,18 @@ final class DriveSessionController {
   /// from each reading that shows driving, and the drive ends once its limit passes with neither
   /// the car nor driving. A drive whose Live Activity isn't running shows no travel, so its limit
   /// runs on.
-  private func countCarAbsenceFromNow(for session: DriveSession) {
+  ///
+  /// Motion showing a vehicle counts the absence from now in the same way. Driving also makes an
+  /// absence a guess again: the scene's disconnect was certain that CarPlay left, but a car that
+  /// is driven on has not been left, so its next stop may be a traffic light.
+  private func countCarAbsenceFromNow(for session: DriveSession, drivingShows: Bool) {
     guard session.liveActivity.isRunning else { return }
     switch session.car {
     case .present: break
     case .awaited(_, let limit): session.car = .awaited(since: clock.now, limit: limit)
     case .left(_, let sceneDisconnected):
-      session.car = .left(since: clock.now, sceneDisconnected: sceneDisconnected)
+      session.car = .left(
+        since: clock.now, sceneDisconnected: sceneDisconnected && !drivingShows)
     }
   }
 

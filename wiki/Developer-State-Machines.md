@@ -264,7 +264,12 @@ stateDiagram-v2
 The states are `DriveSession.car`, a `CarPresence`: `present`, `awaited(since:limit:)` or
 `left(since:sceneDisconnected:)`, which records whether Compasslet's CarPlay scene disconnecting
 showed the car leaving (`carPlayDisconnected`) or only car audio stopping did
-(`carAudioChanged`). `carAbsence(of:)` gives each its limit. A drive started away from the car gets
+(`carAudioChanged`). iOS reports one disconnect to the scene and to car audio in either order, so
+car audio that stops within `sceneAndAudioGap`, 5 s, of the scene disconnecting
+(`DriveSession.sceneDisconnectedAt`) counts as the scene's disconnect too. Readings that show
+driving make the absence a guess again (`countCarAbsenceFromNow`), since a car that is driven on
+hasn't been left. Only [motion detection](#motion-detection) reads the difference.
+`carAbsence(of:)` gives each its limit. A drive started away from the car gets
 the wait that `startLiveActivity(carWait:)` asks for, whatever auto-stop is set to: the 60 s
 start window (`carPlayAbsenceLimit`) by default, or the Wait Time on the Start shortcut, which
 Shortcuts and Siri run (the `carWait` parameter of `StartLiveActivityIntent`, a
@@ -433,16 +438,17 @@ car doesn't show and the absence has a limit (`carAbsence(of:)`):
 - While `inVehicle`, an absence that is a guess gets at least `vehicleStopAllowance`, five
   minutes, whatever its wait or auto-stop delay, since a stop at a light shouldn't end the drive.
   `awaited` is always a guess, and so is `left` when only car audio stopped
-  (`sceneDisconnected` false), even on a drive the scene joined earlier. A longer wait or delay
-  stays as it is. A `left` that the scene's disconnect showed is certain and keeps its limit. When
-  the scene disconnects before car audio stops, the audio stopping is what shows the car leaving,
-  so that absence counts as a guess too.
+  (`sceneDisconnected` false), even on a drive the scene joined earlier, or once the car has been
+  driven on since. A longer wait or delay stays as it is. A `left` that the scene's disconnect
+  showed is certain and keeps its limit.
 - While `inVehicle(moving: true)`, any `usable` reading counts toward the run of readings that
   shows driving, not only one at driving speed, so slow traffic starts the absence again. Once
   the vehicle has stopped, a slow speed could be anything, so it takes driving speed again.
 - While `onFoot`, the drive gets at most `onFootLimit`, a minute, counted from when `onFoot`
-  began or from the latest sign of the car after that. It never ends later than it would have
-  without motion: walking that begins late in a short auto-stop delay leaves that delay as it is.
+  began or from the latest sign of the car after that, so a vehicle showing again within the
+  minute can correct a wrong reading. It never ends later than it would have in the vehicle:
+  walking that begins late in a short auto-stop delay, or late in the stop allowance, leaves that
+  end as it is.
 
 With auto-stop at Never the absence has no limit, and motion brings none. A vehicle that stays
 stopped gets the allowance once and then ends, so a phone left still in a parked car can't keep
@@ -460,10 +466,11 @@ check ([Development](Developer-Development#device-validation)).
 `MotionDetectionTests` in `DriveSessionControllerTests.swift` covers, with `TestMotionSensor`:
 what it takes to read motion and what stops it, including a change of the choice or of access
 during a drive and a dismissed Live Activity; the stop allowance after car audio stops, with a
-longer auto-stop, during a short wait, after the scene has gone, and not for a car the scene
-showed leaving; slow traffic in a moving
-and a stopped vehicle, and a vehicle that stops and moves on; walking away, walking late in
-auto-stop, an unsure reading of walking and one of cycling, walking before a vehicle shows, a
+longer auto-stop, during a short wait, after the scene has gone or the car was driven on, and
+not for a car the scene showed leaving, whichever of the scene and car audio reports it first;
+slow traffic in a moving
+and a stopped vehicle, and a vehicle that stops and moves on; walking away, walking during the
+stop allowance and late in auto-stop, an unsure reading of walking and one of cycling, walking before a vehicle shows, a
 vehicle after walking, driving speed ending being on foot, Never, and walking while the car shows; a
 clock set back while on foot; a reading after the limit has passed and one for a drive that has
 ended; and what the Start shortcut states. `VehicleMotionTests` in

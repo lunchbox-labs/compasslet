@@ -41,7 +41,8 @@ whether it reports standing still once parked before you get out, how soon it re
 the vehicle moving again when traffic creeps on, what confidence its walking readings
 carry as you walk away, and what it reports with Fitness Tracking off for the whole
 iPhone. Check whether iOS ends
-the app when Motion & Fitness access changes in the Settings app during a drive.
+the app when Motion & Fitness access changes in the Settings app during a drive, and
+how far apart the CarPlay scene's disconnect and the car audio stopping arrive.
 Confirm that
 retained activity samples preserve their time and clear on interruption or teardown.
 iOS controls rendering; simulator success cannot establish in-car update cadence.
