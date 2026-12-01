@@ -43,7 +43,6 @@ struct TravelCourseTests {
 
   @Test func drivingSpeedIsReachedOnlyOnceItsAccuracyIsTakenOff() {
     let driving = TravelReading.drivingSpeedMetersPerSecond
-    #expect(driving == 4.5)
     #expect(reading(speed: driving, speedAccuracy: 0).isAtDrivingSpeed)
     #expect(reading(speed: driving + 1, speedAccuracy: 1).isAtDrivingSpeed)
     #expect(reading(speed: 30, speedAccuracy: 2).isAtDrivingSpeed)

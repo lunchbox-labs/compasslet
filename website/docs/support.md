@@ -30,7 +30,7 @@ you are travelling, so it updates once the car is moving.
 CarPlay and ends once the Auto-Stop time has passed after CarPlay disconnects (a minute
 unless you change it in Compasslet's Settings › Live Activity › Auto-Stop), and iOS
 decides when to show it. If you keep driving after CarPlay disconnects, the Auto-Stop time
-starts once you stop.
+starts once you stop or slow to a crawl.
 Make sure Live Activities are allowed for Compasslet in the Settings app. While CarPlay is
 connected, you can also start or end it yourself with the round play or stop button (Start
 Live Activity or End Live Activity) at the bottom right of the compass screen on iPhone. The

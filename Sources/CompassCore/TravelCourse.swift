@@ -34,7 +34,7 @@ extension TravelReading {
   public static let drivingSpeedMetersPerSecond: Double = 4.5
 
   /// Whether the speed shows driving: at least `drivingSpeedMetersPerSecond` even at the low end
-  /// of its accuracy. Speed alone can't tell a car from a train, a bus or a fast bicycle.
+  /// of its accuracy. Speed alone can't tell a car from a train, a bus or a bicycle.
   public var isAtDrivingSpeed: Bool {
     speedMetersPerSecond.isFinite && speedAccuracyMetersPerSecond.isFinite
       && speedAccuracyMetersPerSecond >= 0

@@ -357,7 +357,7 @@ struct StartShortcutAwayFromTheCarTests {
     sensor.receive?(reading())
     #expect(await shortcut.value == .startedWithoutCarPlay(shortcutWait))
     clock.run(until: clock.now + 10 * 60)
-    sensor.receive?(reading())
+    for _ in 0..<DriveSessionController.drivingReadingsToShowDriving { sensor.receive?(reading()) }
     #expect(drive.isAwaitingTheCar)
     await expectEndAfterTheStartWindow(of: drive, from: clock.now)
   }
