@@ -143,8 +143,8 @@ A drive is the period in which travel location runs. `DriveSessionController.sta
 or `driving` with one `DriveSession` object.
 The session holds everything that belongs to one drive: `startedAt`, the course filter, the
 last reading, `drivingReadingsInARow`,
-`hasReceivedReading`, `notInUseReport`, `car` (its car presence), `motionReading` (see
-[Motion detection](#motion-detection)),
+`hasReceivedReading`, `notInUseReport`, `car` (its car presence), `sceneDisconnectedAt`,
+`motionReading` (see [Motion detection](#motion-detection)),
 `notInUseSince`, the background time held for that wait, its heartbeat and deadline timers, and
 the drive's Live Activity status, along with `notInUseReportedAt`, a not-in-use report with no
 newer reading since while Compasslet isn't active on CarPlay. Every sensor callback, timer and

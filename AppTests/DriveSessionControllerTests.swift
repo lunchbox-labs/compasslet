@@ -2568,6 +2568,18 @@ struct MotionDetectionTests {
     await expectEnd(justAfter: clock.now + minute)
   }
 
+  /// A vehicle coming to show after the scene disconnected isn't driving on: the parked car is
+  /// still the one the scene showed leaving, so Auto-Stop counts from then and gets no allowance.
+  @Test func aVehicleShowingAfterTheSceneDisconnectsKeepsTheDisconnectCertain() async {
+    await controller.carPlayActivated()
+    clock.run(until: clock.now + 10 * 60)
+    controller.carPlayResignedActive()
+    controller.carPlayDisconnected()
+    clock.run(until: clock.now + 20)
+    motion.send(stoppedAtALight)
+    await expectEnd(justAfter: clock.now + minute)
+  }
+
   /// A car that is driven on after the scene disconnected hasn't been left, as after wireless
   /// CarPlay drops, so its next stop is a guess again and gets the allowance.
   @Test func drivingOnAfterTheSceneDisconnectsMakesTheNextStopAGuess() async {

@@ -233,9 +233,9 @@ final class DriveSessionController {
   /// How many usable readings at driving speed in a row show driving, so one stray speed from a
   /// parked phone doesn't keep a drive.
   static let drivingReadingsToShowDriving = 3
-  /// How long a stop in a vehicle can last, at least, before the car's absence ends a drive that
-  /// Compasslet's CarPlay scene never joined, while motion activity shows the vehicle: long enough
-  /// for a traffic light or a level crossing, whatever Auto-Stop or the Wait Time is set to.
+  /// How long a stop in a vehicle can last, at least, before an absence of the car that is a
+  /// guess ends the drive, while motion activity shows the vehicle: long enough for a traffic
+  /// light or a level crossing, whatever Auto-Stop or the Wait Time is set to.
   static let vehicleStopAllowance: TimeInterval = 5 * 60
   /// How soon after Compasslet's CarPlay scene disconnects car audio stopping still counts as the
   /// same disconnect, since iOS reports the two in either order.
