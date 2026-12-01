@@ -48,16 +48,15 @@ public enum VehicleMotion: Sendable, Equatable {
   /// it takes walking or running with high confidence, because a wrong reading of that would end a
   /// drive early; cycling never counts, since Core Motion can report it from a slow car. Walking
   /// before any vehicle has shown changes nothing either: someone walking to the car hasn't left
-  /// it. Standing still stops a vehicle from counting as moving, and ends neither being in it nor
-  /// being on foot.
+  /// it. Standing still, or walking the system is less sure of, stops a vehicle from counting as
+  /// moving, and ends neither being in it nor being on foot.
   public func after(_ activity: MotionActivityReading, now: Date) -> VehicleMotion {
     guard activity.confidence != .low else { return self }
     if activity.automotive { return .inVehicle(moving: !activity.stationary) }
+    guard isInVehicle else { return self }
     if activity.walking || activity.running {
-      guard activity.confidence == .high, isInVehicle else { return self }
-      return .onFoot(since: now)
+      return activity.confidence == .high ? .onFoot(since: now) : .inVehicle(moving: false)
     }
-    if activity.stationary, isInVehicle { return .inVehicle(moving: false) }
-    return self
+    return activity.stationary ? .inVehicle(moving: false) : self
   }
 }

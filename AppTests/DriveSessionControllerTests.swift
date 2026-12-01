@@ -2426,7 +2426,7 @@ struct MotionDetectionTests {
     self.choices = choices
     controller = DriveSessionController(
       sensor: sensor, activity: activity, clock: clock, carAudioRoute: { choices.carAudio },
-      autoStop: { choices.autoStop }, motion: motion,
+      autoStop: { choices.autoStop }, motionSensor: motion,
       motionDetection: { choices.motionDetection })
   }
 
@@ -2526,16 +2526,44 @@ struct MotionDetectionTests {
     await expectEnd(justAfter: left + 15 * 60)
   }
 
-  /// A drive that Compasslet's CarPlay scene joined knows that the car left when the scene
-  /// disconnects, so sitting in the parked car gets Auto-Stop and no more.
-  @Test func aDriveTheCarPlaySceneJoinedGetsNoStopAllowance() async {
-    await controller.carPlayActivated()
-    motion.send(driving)
+  /// Compasslet's CarPlay scene disconnecting shows for certain that the car left, so sitting in
+  /// the parked car gets Auto-Stop and no more, whether the scene began the drive or joined it.
+  @Test(arguments: [false, true])
+  func aCarThatTheCarPlaySceneShowsLeavingGetsNoStopAllowance(sceneJoinsLater: Bool) async {
+    if sceneJoinsLater {
+      await controller.startLiveActivity(carWait: shortcutWait)
+      motion.send(driving)
+      clock.run(until: clock.now + 60)
+      controller.carPlayConnected()
+    } else {
+      await controller.carPlayActivated()
+      motion.send(driving)
+    }
     clock.run(until: clock.now + 10 * 60)
     motion.send(stoppedAtALight)
     controller.carPlayResignedActive()
     controller.carPlayDisconnected()
     await expectEnd(justAfter: clock.now + minute)
+  }
+
+  /// Car audio stopping is a guess even on a drive the scene joined: after the scene has gone while
+  /// car audio still showed the car, as when iOS closes it, audio pausing at a light gets the
+  /// allowance.
+  @Test func carAudioStoppingAfterTheSceneHasGoneIsStillAGuess() async {
+    choices.carAudio = true
+    await controller.carPlayActivated()
+    motion.send(driving)
+    clock.run(until: clock.now + 10 * 60)
+    controller.carPlayResignedActive()
+    controller.carPlayDisconnected()
+    clock.run(until: clock.now + 10 * 60)
+    #expect(controller.isDriving)
+    motion.send(stoppedAtALight)
+    setCarAudio(false)
+    let quiet = clock.now
+    clock.run(until: quiet + minute + 1)
+    #expect(controller.isDriving)
+    await expectEnd(justAfter: quiet + stopAllowance)
   }
 
   /// A short Wait Time is a guess too, so a vehicle gets the allowance from when it shows.
@@ -2654,9 +2682,10 @@ struct MotionDetectionTests {
     await expectEnd(justAfter: backIn + shortcutWait)
   }
 
-  /// Driving speed while motion says on foot shows that the reading of walking was wrong, so the
-  /// minute counts from the last driving.
-  @Test func drivingSpeedOutweighsAReadingOfWalking() async {
+  /// Driving speed while motion says on foot shows that the reading of walking was wrong, or that
+  /// its owner got back in and drove on, so the drive is no longer on foot: a stop after it gets
+  /// the wait again, and walking takes a vehicle showing first.
+  @Test func drivingSpeedEndsBeingOnFoot() async {
     await controller.startLiveActivity(carWait: shortcutWait)
     motion.send(driving)
     clock.run(until: clock.now + 10 * 60)
@@ -2664,14 +2693,11 @@ struct MotionDetectionTests {
     let walked = clock.now
     clock.run(until: walked + 50)
     readings()
-    var drove = clock.now
-    while clock.now < walked + 5 * 60 {
-      clock.run(until: clock.now + 1)
-      sensor.receive?(reading())
-      drove = clock.now
-    }
+    let drove = clock.now
+    clock.run(until: drove + onFootLimit + 1)
     #expect(controller.isDriving)
-    await expectEnd(justAfter: drove + onFootLimit)
+    motion.send(walking)
+    await expectEnd(justAfter: drove + shortcutWait)
   }
 
   /// With Auto-Stop at Never nothing ends the drive for the car's absence, on foot or not.
@@ -2709,8 +2735,7 @@ struct MotionDetectionTests {
     clock.run(until: showed + 32)
     #expect(!motion.isRunning)
     #expect(motion.receive == nil)
-    #expect(left == showed)
-    await expectEnd(justAfter: showed + minute)
+    await expectEnd(justAfter: left + minute)
   }
 
   /// Turning the choice on during a drive starts reading motion at the next beat.
@@ -2806,12 +2831,11 @@ struct MotionDetectionTests {
     #expect(!controller.isDriving)
     await controller.waitForPendingOperations()
 
+    // A vehicle from the last drive's callback would give this one's short wait the allowance.
     let start = clock.now
-    await controller.startLiveActivity(carWait: shortcutWait)
-    receive?(walking)
+    await controller.startLiveActivity(carWait: 60)
+    receive?(driving)
     motion.send(walking)
-    clock.run(until: start + onFootLimit + 1)
-    #expect(controller.isDriving)
-    await expectEnd(justAfter: start + shortcutWait)
+    await expectEnd(justAfter: start + 60)
   }
 }

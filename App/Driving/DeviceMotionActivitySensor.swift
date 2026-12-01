@@ -8,6 +8,9 @@ final class DeviceMotionActivitySensor: MotionActivitySensor {
 
   private let manager = CMMotionActivityManager()
   private var isRunning = false
+  /// Counts the starts, so a reading on its way when the updates stopped doesn't reach whoever
+  /// starts them next.
+  private var startCount = 0
   var receive: ((MotionActivityReading) -> Void)?
 
   var isAvailable: Bool { CMMotionActivityManager.isActivityAvailable() }
@@ -34,10 +37,15 @@ final class DeviceMotionActivitySensor: MotionActivitySensor {
   func start() {
     guard !isRunning, isAvailable else { return }
     isRunning = true
+    startCount += 1
+    let started = startCount
     manager.startActivityUpdates(to: .main) { [weak self] activity in
       guard let self, let activity else { return }
       let reading = MotionActivityReading(activity)
-      MainActor.assumeIsolated { self.receive?(reading) }
+      MainActor.assumeIsolated {
+        guard self.isRunning, self.startCount == started else { return }
+        self.receive?(reading)
+      }
     }
   }
 

@@ -722,8 +722,8 @@ final class ScreenshotTests: XCTestCase {
   }
 
   /// The Live Activity settings with their own unsaved choices, standard unless `change` sets them.
-  /// The Live Activity settings with a phone that reports motion activity, which the simulator
-  /// doesn't, so the Motion Detection section shows.
+  /// The Live Activity settings, with a phone that reports motion activity so that the Motion
+  /// Detection section shows, which the simulator's own wouldn't.
   private static func liveActivitySettings(
     motion access: MotionAuthorization = .notDetermined,
     _ change: (inout LiveActivityPreferences) -> Void = { _ in }

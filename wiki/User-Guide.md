@@ -79,8 +79,9 @@ can't find CarPlay:
 
 iOS can take a little while to notice that you've stopped or started walking, and it reads a
 train or a bus as a vehicle too. It has to be sure that you're walking, so if you leave the car
-another way, as in a wheelchair, or it isn't sure, the Wait Time and Auto-Stop time apply as
-described above, as they do whenever motion shows nothing clear.
+another way, as in a wheelchair, or it isn't sure, the times in the second point apply, as for a
+stop. When motion shows nothing clear, the Wait Time and Auto-Stop time apply as described
+above.
 
 If Motion & Fitness access is off or was never given, the setting says so and offers Open
 Settings or Allow Access; until then Compasslet works as it does with the setting off. Access
@@ -115,5 +116,6 @@ a Live Activity it starts waits for Compasslet to find CarPlay before it ends. C
 have its own. Shortcuts made before the option existed, and asking Siri, use 15 minutes.
 Opening Compasslet on CarPlay keeps the Live Activity running, and [driving](#while-you-drive)
 starts the wait again. A shorter Wait Time ends the Live Activity sooner after you park, and
-also at any stop longer than it. Until it ends, Compasslet keeps using your location, which
-uses more battery.
+also at any stop longer than it, or longer than 5 minutes with
+[Motion Detection](#motion-detection) on. Until it ends, Compasslet keeps using your location,
+which uses more battery.

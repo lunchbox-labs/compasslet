@@ -41,7 +41,7 @@ struct LiveActivitySettingsView: View {
     .navigationTitle("Live Activity")
     .navigationBarTitleDisplayMode(.inline)
     // Access can be undecided though the choice is on, as after a reset of the privacy settings.
-    .task { if store.preferences.motionDetection { await askForMotionAccess() } }
+    .task { if store.preferences.motionDetection { await askForMotionAccess(announcing: false) } }
     .onChange(of: scenePhase) { _, phase in
       // Back from the Settings app, where access may have changed. The system's prompt makes the
       // app inactive too, and its answer is read when the asking returns.
@@ -59,7 +59,7 @@ struct LiveActivitySettingsView: View {
           get: { store.preferences.motionDetection },
           set: { isOn in
             store.update { $0.motionDetection = isOn }
-            if isOn { Task { await askForMotionAccess() } }
+            if isOn { Task { await askForMotionAccess(announcing: true) } }
           }))
       if store.preferences.motionDetection {
         switch motionAccess {
@@ -72,9 +72,9 @@ struct LiveActivitySettingsView: View {
           Text(Self.motionAccessRestricted)
         case .notDetermined:
           // Asked for and still undecided. While the system's prompt shows, nothing is said.
-          if answeredMotionAccess == .notDetermined {
+          if answeredMotionAccess == .notDetermined, !isAskingForMotionAccess {
             Text(Self.motionAccessUndecided)
-            Button("Allow Access") { Task { await askForMotionAccess() } }
+            Button("Allow Access") { Task { await askForMotionAccess(announcing: true) } }
               .foregroundStyle(.tint)
           }
         case .authorized:
@@ -83,7 +83,7 @@ struct LiveActivitySettingsView: View {
       }
     } footer: {
       Text(
-        "Uses your iPhone’s motion activity while the Live Activity runs to tell a stop at a light from walking away from the car. When Compasslet can’t find CarPlay, the Live Activity then ends about a minute after you walk away, whatever the Wait Time or Auto-Stop time, though Auto-Stop at Never still keeps it running. If you haven’t opened Compasslet on CarPlay, it also keeps running for at least 5 minutes at a stop, using your location until it ends. Motion activity isn’t saved."
+        "Uses your iPhone’s motion activity while the Live Activity runs to tell a stop at a light from walking away from the car. When Compasslet can’t find CarPlay, the Live Activity then ends about a minute after you walk away, whatever the Wait Time or Auto-Stop time, though Auto-Stop at Never still keeps it running after CarPlay disconnects. If you haven’t opened Compasslet on CarPlay, it also keeps running for at least 5 minutes at a stop, using your location until it ends. Motion activity isn’t saved."
       )
     }
   }
@@ -95,16 +95,16 @@ struct LiveActivitySettingsView: View {
   private static let motionAccessUndecided =
     "Compasslet doesn’t have Motion & Fitness access yet, so motion isn’t used."
 
-  /// Asks for access while it is undecided, then tells VoiceOver when motion still isn't used,
-  /// since the row that says so appears away from the switch it follows.
-  private func askForMotionAccess() async {
-    guard !isAskingForMotionAccess else { return }
+  /// Asks for access while it is undecided. After the switch or Allow Access, it then tells
+  /// VoiceOver when motion still isn't used, since the row that says so appears away from the
+  /// control. Opening the screen says nothing, since the row is already there to read.
+  private func askForMotionAccess(announcing: Bool) async {
     isAskingForMotionAccess = true
     await motion.requestAuthorization()
     isAskingForMotionAccess = false
     let access = motion.authorization
     answeredMotionAccess = access
-    guard store.preferences.motionDetection else { return }
+    guard announcing, store.preferences.motionDetection else { return }
     switch access {
     case .authorized: break
     case .denied: AccessibilityNotification.Announcement(Self.motionAccessOff).post()
