@@ -63,7 +63,8 @@ struct LiveActivitySettingsView: View {
               autoStopInfo
               ScrollView { autoStopInfo }
             }
-            .frame(maxWidth: 320)
+            // A fixed width, so the text wraps when the popover measures it.
+            .frame(width: 320)
             .presentationCompactAdaptation(.popover)
           }
         }
