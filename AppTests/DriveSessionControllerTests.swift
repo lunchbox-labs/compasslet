@@ -2728,6 +2728,24 @@ struct MotionDetectionTests {
     #expect(!motion.isRunning)
   }
 
+  /// The Start shortcut states the wait of a drive only when motion can't change when it ends.
+  @Test(arguments: [false, true])
+  func theStartShortcutStatesTheWaitOnlyWithoutMotion(readsMotion: Bool) async {
+    choices.motionDetection = readsMotion
+    let controller = controller
+    let shortcut = Task {
+      await LiveActivityShortcut.start(
+        controller, carWait: 60, canContinueInForeground: true, waitingUpTo: .seconds(5)
+      ) { Issue.record("The shortcut asked to continue in the foreground") }
+    }
+    while !controller.isDriving { await Task.yield() }
+    sensor.receive?(reading())
+    let stated = await shortcut.value
+    #expect(
+      stated == (readsMotion ? .startedWithoutCarPlayReadingMotion : .startedWithoutCarPlay(60)))
+    await controller.endLiveActivity()
+  }
+
   /// A reading on its way when the drive ended reaches no drive, and the next drive starts without
   /// what motion showed during the last.
   @Test func motionFromAnEndedDriveReachesNoDrive() async {

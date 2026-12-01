@@ -241,6 +241,10 @@ final class ScreenshotTests: XCTestCase {
     Screen(name: "settings-live-activity-motion-denied") {
       ScreenshotTests.liveActivitySettings(motion: .denied) { $0.motionDetection = true }
     },
+    // On, with access asked for and still undecided, which offers to ask again.
+    Screen(name: "settings-live-activity-motion-undecided") {
+      ScreenshotTests.liveActivitySettings { $0.motionDetection = true }
+    },
     Screen(name: "live-activity") { AnyView(LiveActivityScreen()) },
     Screen(name: "live-activity-hidden-time") { AnyView(LiveActivityScreen(mode: .hidden)) },
     Screen(name: "live-activity-elapsed-time") { AnyView(LiveActivityScreen(mode: .elapsed)) },

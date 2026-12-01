@@ -49,7 +49,7 @@ struct LiveActivitySettingsView: View {
   private var motionDetection: some View {
     Section {
       Toggle(
-        "Use Motion & Fitness",
+        "Motion Detection",
         isOn: Binding(
           get: { store.preferences.motionDetection },
           set: { isOn in
@@ -65,15 +65,20 @@ struct LiveActivitySettingsView: View {
           }
         case .restricted:
           Text("Motion & Fitness access is restricted on this iPhone, so motion isn’t used.")
-        case .notDetermined, .authorized:
+        case .notDetermined:
+          // Asked for and still undecided. While the system's prompt shows, nothing is said.
+          if answeredMotionAccess == .notDetermined {
+            Text("Compasslet doesn’t have Motion & Fitness access yet, so motion isn’t used.")
+            Button("Allow Access") { Task { await askForMotionAccess() } }
+              .foregroundStyle(.tint)
+          }
+        case .authorized:
           EmptyView()
         }
       }
-    } header: {
-      Text("Motion Detection")
     } footer: {
       Text(
-        "Uses your iPhone’s motion activity while the Live Activity runs, to tell driving from a stop or from walking away when Compasslet can’t find CarPlay. The Live Activity then keeps running through a stop of up to 5 minutes, and ends a minute after you walk away from the car. Motion activity isn’t saved."
+        "Uses your iPhone’s motion activity while the Live Activity runs to tell a stop at a light from walking away from the car. When Compasslet can’t find CarPlay, the Live Activity then ends about a minute after you walk away, whatever the Wait Time or Auto-Stop time, though Auto-Stop at Never still keeps it running. If you haven’t opened Compasslet on CarPlay, it also keeps running for at least 5 minutes at a stop, using your location until it ends. Motion activity isn’t saved."
       )
     }
   }

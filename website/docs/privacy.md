@@ -41,11 +41,12 @@ Privacy & Security › Location Services.
 Motion Detection is off unless you turn it on in Compasslet's Settings › Live Activity, which
 asks for Motion & Fitness access. While it is on and the Live Activity runs, Compasslet reads
 your iPhone's motion activity, such as whether you are in a vehicle or walking, to decide when
-the Live Activity and its location use should end: it keeps running through a stop while you
-are in a vehicle and ends about a minute after you walk away from it. Motion activity is used
-only on your device as it arrives. It is not saved, and it is not read while the Live Activity
-isn't running. You can turn Motion Detection off in Compasslet, or turn off access in the
-Settings app under Privacy & Security › Motion & Fitness.
+the Live Activity and its location use should end: they continue for at least 5 minutes at a
+stop while you are in a vehicle, and end about a minute after you walk away from it. Motion
+activity is used only on your device as it arrives, and it is not saved. Apart from one check
+when you turn Motion Detection on, which makes iOS ask for access, it is not read while the
+Live Activity isn't running. You can turn Motion Detection off in Compasslet, or turn off
+access in the Settings app under Privacy & Security › Motion & Fitness.
 
 ## Nearest City
 

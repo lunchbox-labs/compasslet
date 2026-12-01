@@ -189,6 +189,10 @@ final class DriveSessionController {
     }
   }
 
+  /// Whether the drive reads motion activity, which changes when the car's absence ends it.
+  /// Shortcuts read it, not views.
+  var readsMotion: Bool { current?.readsMotion ?? false }
+
   /// Whether a drive runs with its Live Activity starting or showing. A drive whose Live
   /// Activity was dismissed or couldn't start offers to start it again.
   var isLiveActivityRunning: Bool { current?.liveActivity.isRunning ?? false }

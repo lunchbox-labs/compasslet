@@ -357,16 +357,20 @@ vehicle, moving or stopped, from walking away, which speed and the audio route c
 choice and its access, whether a drive reads motion, and what motion shows.
 
 **The choice and its access.** `LiveActivityPreferences.motionDetection`
-(`Sources/CompassCore/LiveActivityPreferences.swift`) is off until the user turns on Use Motion &
-Fitness in `LiveActivitySettingsView` (`App/Heading/LiveActivitySettingsView.swift`), and is saved
-with the other Live Activity choices. iOS holds the access (`MotionAuthorization`, read from
+(`Sources/CompassCore/LiveActivityPreferences.swift`) is off until the user turns on Motion
+Detection in `LiveActivitySettingsView` (`App/Heading/LiveActivitySettingsView.swift`), and is
+saved with the other Live Activity choices. iOS holds the access (`MotionAuthorization`, read from
 `MotionActivitySensor.authorization`): `notDetermined`, `authorized`, `denied` or `restricted`.
 Turning the switch on, and opening the screen with it on, call `askForMotionAccess`, which asks
 only while access is undecided (`DeviceMotionActivitySensor.requestAuthorization` in
 `App/Driving/DeviceMotionActivitySensor.swift` reads the present moment's activity, which makes
 iOS show its prompt) and then reads the access again. The screen reads it again on each return to
 the app, since it can change in the Settings app. With the switch on and access `denied`, the
-section says so and links to the Settings app; `restricted` says so without a link. A phone that
+section says so and links to the Settings app; `restricted` says so without a link. Access can
+also stay undecided with the switch on, as after the choice is restored to a new iPhone or the
+privacy settings are reset: once asking has left it undecided (`answeredMotionAccess`), the
+section says that motion isn't used and offers Allow Access, which asks again. Until access is
+`authorized` a drive reads no motion and keeps its timers. A phone that
 doesn't report motion activity, as the simulator doesn't, shows no section. Nothing else asks
 for access: a drive never does, because iOS shows the prompt only to an app in front.
 
@@ -398,6 +402,11 @@ that moves and one that has stopped, which Core Motion reports as `automotive` a
 together. Standing still changes nothing, so a stop doesn't end `inVehicle` and standing doesn't
 end `onFoot`. Walking while `unknown` changes nothing either: someone walking to the car, as when
 wireless CarPlay connects on the way, hasn't left it. `onFoot` carries when it began.
+
+A drive that reads motion says so through `DriveSessionController.readsMotion`, and
+`LiveActivityShortcut.outcome(of:)` then answers `startedWithoutCarPlayReadingMotion` for a
+drive that awaits the car, whose dialog states no wait, since motion can end the drive sooner or
+later than it (see [Background start intent](#background-start-intent)).
 
 `receive(_:for:)` for a motion reading first ends a drive whose limit has already passed
 (`endsAtLimit`), then `setMotion` takes the new state. Motion never shows the car and never ends
