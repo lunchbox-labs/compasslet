@@ -33,7 +33,7 @@ struct LiveActivitySettingsView: View {
         Text("Auto-Stop")
       } footer: {
         Text(
-          "How long a Live Activity continues after CarPlay disconnects. If you keep driving, the time starts once you stop or slow to a crawl. Until it ends, Compasslet keeps using your location. This uses more battery. Live Activities always end automatically after 8 hours."
+          "How long the Live Activity keeps going after CarPlay disconnects and you stop driving. Uses location, and more battery, until it ends."
         )
       }
       if motion.isAvailable { motionDetection }
@@ -83,7 +83,7 @@ struct LiveActivitySettingsView: View {
       }
     } footer: {
       Text(
-        "Uses your iPhone’s motion activity while the Live Activity runs to tell a stop at a light from walking away from the car. When Compasslet can’t find CarPlay, the Live Activity then ends about a minute after you walk away, whatever the Wait Time or Auto-Stop time, though Auto-Stop at Never still keeps it running after CarPlay disconnects. If you haven’t opened Compasslet on CarPlay, it also keeps running for at least 5 minutes at a stop, using your location until it ends. Motion activity isn’t saved."
+        "Tells a stop at a light from walking away from the car, so the Live Activity ends soon after you leave. Motion activity isn’t saved."
       )
     }
   }

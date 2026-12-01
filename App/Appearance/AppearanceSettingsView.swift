@@ -95,9 +95,7 @@ struct AppearanceDetailView: View {
           if value.readoutMode == nil {
             Text("This saved appearance hides the readout. Choose a mode to show it.")
           } else if surface != .phone, value.readoutMode == .both {
-            Text(
-              "The Dynamic Island shows only direction or degrees, and CarPlay and Apple Watch may too at the largest text sizes. Choose which one shows."
-            )
+            Text("The Dynamic Island has room for only one. Choose which one shows.")
           }
         }
         Section {
