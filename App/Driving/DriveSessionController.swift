@@ -115,6 +115,13 @@ final class DriveSessionController {
     /// Whether the car shows, and since when it hasn't while neither CarPlay nor car audio is
     /// connected.
     var car = CarPresence.present
+    /// Whether Compasslet's CarPlay scene has been connected during this drive. Its disconnect
+    /// shows for certain that the car left, which a drop of car audio alone doesn't.
+    var hasJoinedCarPlayScene = false
+    /// Whether the drive is reading motion activity, and what it last showed: `unknown` while it
+    /// isn't read.
+    var readsMotion = false
+    var motion = VehicleMotion.unknown
     /// When location last reported that the app isn't in use, until a newer reading comes while
     /// Compasslet isn't active on CarPlay. It records reports while the scene is active too,
     /// unlike `notInUseSince`, and readings then don't clear it, because location running while
@@ -211,6 +218,13 @@ final class DriveSessionController {
   /// How many usable readings at driving speed in a row show driving, so one stray speed from a
   /// parked phone doesn't keep a drive.
   static let drivingReadingsToShowDriving = 3
+  /// How long a stop in a vehicle can last, at least, before the car's absence ends a drive that
+  /// Compasslet's CarPlay scene never joined, while motion activity shows the vehicle: long enough
+  /// for a traffic light or a level crossing, whatever Auto-Stop or the Wait Time is set to.
+  static let vehicleStopAllowance: TimeInterval = 5 * 60
+  /// How long a drive runs at most once motion activity shows its owner on foot after a vehicle,
+  /// while the car doesn't show.
+  static let onFootLimit: TimeInterval = 60
   /// How long a reading shows travel before it counts as old.
   static let readingLifetime = CompassSample.travelLifetime
   /// How long a drive runs at most.
@@ -228,6 +242,11 @@ final class DriveSessionController {
   /// The auto-stop choice, read whenever a limit is checked or set, so a change applies to the
   /// drive in progress.
   private let autoStop: @MainActor () -> LiveActivityAutoStop
+  /// The phone's motion activity, where the app can read it.
+  private let motion: (any MotionActivitySensor)?
+  /// The Motion Detection choice, read at each start and beat, so a change applies to the drive in
+  /// progress.
+  private let motionDetection: @MainActor () -> Bool
   @ObservationIgnored private var active = false
   @ObservationIgnored private var suppressed = false
   /// Whether the location prompt was asked for while permission is undecided. It clears once a
@@ -247,7 +266,9 @@ final class DriveSessionController {
     backgroundTime: @escaping @MainActor () -> @MainActor () -> Void = { {} },
     autoStop: @escaping @MainActor () -> LiveActivityAutoStop = {
       LiveActivityPreferences().autoStop
-    }
+    },
+    motion: (any MotionActivitySensor)? = nil,
+    motionDetection: @escaping @MainActor () -> Bool = { LiveActivityPreferences().motionDetection }
   ) {
     self.sensor = sensor
     self.activity = activity
@@ -255,6 +276,8 @@ final class DriveSessionController {
     self.readCarAudioRoute = carAudioRoute
     self.holdBackgroundTime = backgroundTime
     self.autoStop = autoStop
+    self.motion = motion
+    self.motionDetection = motionDetection
     refreshSetupStatus()
     observeAuthorization()
   }
@@ -262,6 +285,7 @@ final class DriveSessionController {
   isolated deinit {
     current?.cancelTimers()
     sensor.stop()
+    if current?.readsMotion == true { motion?.stop() }
   }
 
   private var current: DriveSession? {
@@ -312,6 +336,7 @@ final class DriveSessionController {
   func carPlayConnected() {
     isCarPlayConnected = true
     current?.car = .present
+    current?.hasJoinedCarPlayScene = true
     changes.signal()
   }
 
@@ -405,8 +430,10 @@ final class DriveSessionController {
     if !isCarPlayConnected, !isCarAudioConnected {
       session.car = .awaited(since: session.startedAt, limit: carWait)
     }
+    session.hasJoinedCarPlayScene = isCarPlayConnected
     presentation = TravelPresentation(sample: nil, status: .waiting)
     state = .driving(session)
+    refreshMotion(for: session)
     scheduleHeartbeat(for: session)
     armDeadline(for: session)
     await startActivity(for: session)
@@ -574,7 +601,10 @@ final class DriveSessionController {
       session.hasReceivedReading = true
       let travel = session.filter.update(reading, now: clock.now)
       publish(travel, for: session)
-      if travel.status != .usable || !reading.isAtDrivingSpeed {
+      // In a vehicle, any speed that gives a travel direction is the vehicle's, as in slow traffic.
+      let showsDriving =
+        travel.status == .usable && (reading.isAtDrivingSpeed || session.motion == .inVehicle)
+      if !showsDriving {
         session.drivingReadingsInARow = 0
       } else if let previous, follows(previous, reading) {
         session.drivingReadingsInARow += 1
@@ -601,7 +631,51 @@ final class DriveSessionController {
   private func setLiveActivity(_ status: LiveActivityStatus, for session: DriveSession) {
     session.liveActivity = status
     // The session isn't observable, so setting the state again tells views the status changed.
-    if session === current { state = .driving(session) }
+    if session === current {
+      state = .driving(session)
+      refreshMotion(for: session)
+    }
+  }
+
+  /// Starts reading motion activity when the Motion Detection choice is on, the app has access
+  /// and the drive's Live Activity is starting or showing, and stops reading it when any of those
+  /// ends. Motion that isn't read is unknown, so the drive falls back on speed and its timers.
+  private func refreshMotion(for session: DriveSession) {
+    guard let motion else { return }
+    let wanted =
+      session.liveActivity.isRunning && motionDetection() && motion.isAvailable
+      && motion.authorization == .authorized
+    guard wanted != session.readsMotion else { return }
+    session.readsMotion = wanted
+    if wanted {
+      motion.receive = { [weak self, weak session] activity in
+        guard let self, let session else { return }
+        self.receive(activity, for: session)
+      }
+      motion.start()
+    } else {
+      motion.stop()
+      motion.receive = nil
+      setMotion(.unknown, for: session)
+    }
+  }
+
+  private func receive(_ activity: MotionActivityReading, for session: DriveSession) {
+    guard session === current, session.readsMotion else { return }
+    // A limit already passed ends the drive, though the timer for it has yet to run.
+    if endsAtLimit(session) { return }
+    setMotion(session.motion.after(activity, now: clock.now), for: session)
+  }
+
+  /// Takes what motion activity shows. A vehicle showing is a sign of the car, so the car's absence
+  /// counts from then; being on foot, or motion no longer read, changes when the absence ends
+  /// (`carAbsence`) without changing when it began.
+  private func setMotion(_ motion: VehicleMotion, for session: DriveSession) {
+    guard motion != session.motion else { return }
+    session.motion = motion
+    if motion == .inVehicle { countCarAbsenceFromNow(for: session) }
+    // Being on foot can bring the end earlier than the timer already set.
+    if session === current { armDeadline(for: session) }
   }
 
   /// Sets the next beat an interval after now, so each gap is at least the interval and a late
@@ -621,6 +695,7 @@ final class DriveSessionController {
     guard session === current else { return }
     refreshCarAudio()
     refreshSetupStatus()
+    refreshMotion(for: session)
     let elapsed = clock.now.timeIntervalSince(session.startedAt)
     guard setupStatus == .ready, (0..<Self.driveLimit).contains(elapsed) else {
       stopDrive()
@@ -658,17 +733,34 @@ final class DriveSessionController {
   /// when auto-stop is never. Auto-stop keeps only a drive whose Live Activity is starting or
   /// showing; one whose Live Activity was dismissed or couldn't start shows nothing once the car
   /// has gone, so it ends after the standard minute whatever auto-stop is set to.
+  ///
+  /// Motion activity, while it is read, changes an absence that has a limit. In a vehicle, a drive
+  /// that Compasslet's CarPlay scene never joined gets at least `vehicleStopAllowance`, since the
+  /// car's absence is a guess and a stop at a light shouldn't end it. On foot after a vehicle, the
+  /// drive gets at most `onFootLimit` from when its owner left, or from the latest sign of the car
+  /// after that.
   private func carAbsence(of session: DriveSession) -> (since: Date, limit: TimeInterval)? {
+    let absence: (since: Date, limit: TimeInterval)
     switch session.car {
     case .present:
       return nil
     case .awaited(let since, let limit):
-      return (since: since, limit: limit)
+      absence = (since: since, limit: limit)
     case .left(let since):
       guard session.liveActivity.isRunning else {
         return (since: since, limit: Self.carPlayAbsenceLimit)
       }
-      return autoStop().delay.map { (since: since, limit: $0) }
+      guard let delay = autoStop().delay else { return nil }
+      absence = (since: since, limit: delay)
+    }
+    switch session.motion {
+    case .unknown:
+      return absence
+    case .inVehicle:
+      guard !session.hasJoinedCarPlayScene else { return absence }
+      return (since: absence.since, limit: max(absence.limit, Self.vehicleStopAllowance))
+    case .onFoot(let since):
+      return (since: max(absence.since, since), limit: min(absence.limit, Self.onFootLimit))
     }
   }
 
@@ -707,6 +799,9 @@ final class DriveSessionController {
     case .left(let since) where since > now:
       session.car = .left(since: now)
     default: break
+    }
+    if case .onFoot(let since) = session.motion, since > now {
+      session.motion = .onFoot(since: now)
     }
   }
 
@@ -774,6 +869,11 @@ final class DriveSessionController {
     let releaseBackgroundTime = session.releaseBackgroundTime
     session.releaseBackgroundTime = nil
     sensor.stop()
+    if session.readsMotion {
+      session.readsMotion = false
+      motion?.stop()
+      motion?.receive = nil
+    }
     observeAuthorization()
     presentation = TravelPresentation(sample: nil, status: .unavailable)
     activity.onDismiss = nil

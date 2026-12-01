@@ -1,10 +1,18 @@
 import CompassCore
 import SwiftUI
+import UIKit
 
-/// How often a drive updates its Live Activity, and when the drive ends on its own after the car
-/// leaves.
+/// How often a drive updates its Live Activity, when the drive ends on its own after the car
+/// leaves, and whether it reads motion activity to tell.
 struct LiveActivitySettingsView: View {
   var store: LiveActivitySettingsStore = .shared
+  var motion: any MotionActivitySensor = DeviceMotionActivitySensor.shared
+  /// Motion & Fitness access as last read after asking for it or returning to the app. Until
+  /// then the view reads it from the sensor.
+  @State private var answeredMotionAccess: MotionAuthorization?
+  @Environment(\.scenePhase) private var scenePhase
+
+  private var motionAccess: MotionAuthorization { answeredMotionAccess ?? motion.authorization }
 
   var body: some View {
     Form {
@@ -26,9 +34,53 @@ struct LiveActivitySettingsView: View {
           "How long a Live Activity continues after CarPlay disconnects. If you keep driving, the time starts once you stop or slow to a crawl. Until it ends, Compasslet keeps using your location. This uses more battery. Live Activities always end automatically after 8 hours."
         )
       }
+      if motion.isAvailable { motionDetection }
     }
     .navigationTitle("Live Activity")
     .navigationBarTitleDisplayMode(.inline)
+    // Access can be undecided though the choice is on, as after a reset of the privacy settings.
+    .task { if store.preferences.motionDetection { await askForMotionAccess() } }
+    .onChange(of: scenePhase) { _, phase in
+      // Back from the Settings app, where access may have changed.
+      if phase == .active { answeredMotionAccess = motion.authorization }
+    }
+  }
+
+  private var motionDetection: some View {
+    Section {
+      Toggle(
+        "Use Motion & Fitness",
+        isOn: Binding(
+          get: { store.preferences.motionDetection },
+          set: { isOn in
+            store.update { $0.motionDetection = isOn }
+            if isOn { Task { await askForMotionAccess() } }
+          }))
+      if store.preferences.motionDetection {
+        switch motionAccess {
+        case .denied:
+          Text("Motion & Fitness access is off for Compasslet, so motion isn’t used.")
+          if let url = URL(string: UIApplication.openSettingsURLString) {
+            Link("Open Settings", destination: url).foregroundStyle(.tint)
+          }
+        case .restricted:
+          Text("Motion & Fitness access is restricted on this iPhone, so motion isn’t used.")
+        case .notDetermined, .authorized:
+          EmptyView()
+        }
+      }
+    } header: {
+      Text("Motion Detection")
+    } footer: {
+      Text(
+        "Uses your iPhone’s motion activity while the Live Activity runs, to tell driving from a stop or from walking away when Compasslet can’t find CarPlay. The Live Activity then keeps running through a stop of up to 5 minutes, and ends a minute after you walk away from the car. Motion activity isn’t saved."
+      )
+    }
+  }
+
+  private func askForMotionAccess() async {
+    await motion.requestAuthorization()
+    answeredMotionAccess = motion.authorization
   }
 
   /// One row per choice, with a checkmark on the selected one, as on the appearance editors.

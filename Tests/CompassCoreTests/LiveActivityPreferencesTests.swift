@@ -8,6 +8,7 @@ import Testing
   #expect(standard.updateFrequency.interval == 1)
   #expect(standard.autoStop == .oneMinute)
   #expect(standard.autoStop.delay == 60)
+  #expect(!standard.motionDetection)
   // Nothing saved yet, as for everyone before the settings existed.
   #expect(LiveActivityPreferences.decode(nil) == standard)
 }
@@ -21,17 +22,27 @@ import Testing
   var chosen = LiveActivityPreferences()
   chosen.updateFrequency = .everyFifteenSeconds
   chosen.autoStop = .never
+  chosen.motionDetection = true
   let data = try JSONEncoder().encode(chosen)
   #expect(LiveActivityPreferences.decode(data) == chosen)
   // The stored form keeps its raw values, so saved choices keep their meaning.
-  let stored = try JSONDecoder().decode([String: Int].self, from: data)
-  #expect(stored == ["refreshRate": 15, "autoStop": 0])
+  let stored = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+  #expect(stored.keys.sorted() == ["autoStop", "motionDetection", "refreshRate"])
+  #expect(stored["refreshRate"] as? Int == 15)
+  #expect(stored["autoStop"] as? Int == 0)
+  #expect(stored["motionDetection"] as? Bool == true)
   // A missing key, or a value this version doesn't know, keeps the standard choice for it alone.
   #expect(
     LiveActivityPreferences.decode(Data(#"{"autoStop":300}"#.utf8)).updateFrequency == .everySecond)
   let unknown = LiveActivityPreferences.decode(Data(#"{"refreshRate":2,"autoStop":300}"#.utf8))
   #expect(unknown.updateFrequency == .everySecond)
   #expect(unknown.autoStop == .fiveMinutes)
+  // Choices saved before motion detection existed, or with something else under its key, leave
+  // it off.
+  #expect(!unknown.motionDetection)
+  let odd = LiveActivityPreferences.decode(Data(#"{"motionDetection":"yes","autoStop":300}"#.utf8))
+  #expect(!odd.motionDetection)
+  #expect(odd.autoStop == .fiveMinutes)
   #expect(LiveActivityPreferences.decode(Data("not json".utf8)) == LiveActivityPreferences())
   #expect(LiveActivityPreferences.decode(Data("[]".utf8)) == LiveActivityPreferences())
 }

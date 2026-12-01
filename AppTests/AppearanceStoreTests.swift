@@ -787,10 +787,13 @@ struct AppearanceStoreTests {
       $0.autoStop = .never
     }
     #expect(store.preferences.updateFrequency == .everyFifteenSeconds)
+    #expect(!store.preferences.motionDetection)
+    store.update { $0.motionDetection = true }
     // A relaunch reads the saved choices.
     let reopened = LiveActivitySettingsStore(defaults: defaults)
     #expect(reopened.preferences == store.preferences)
     #expect(reopened.preferences.autoStop == .never)
+    #expect(reopened.preferences.motionDetection)
     // Every choice reads differently, and the standard ones are the first listed.
     let rates = LiveActivityUpdateFrequency.allCases.map(\.title)
     let stops = LiveActivityAutoStop.allCases.map(\.title)
@@ -812,8 +815,12 @@ struct AppearanceStoreTests {
     #expect(store.preferences.updateFrequency == .everyFiveSeconds)
     #expect(store.preferences.autoStop == .never)
     let rewritten = try #require(defaults.data(forKey: "liveActivitySettings"))
-    let stored = try JSONDecoder().decode([String: Int].self, from: rewritten)
-    #expect(stored == ["refreshRate": 5, "autoStop": 0])
+    let stored = try #require(
+      try JSONSerialization.jsonObject(with: rewritten) as? [String: Any])
+    #expect(stored.keys.sorted() == ["autoStop", "motionDetection", "refreshRate"])
+    #expect(stored["refreshRate"] as? Int == 5)
+    #expect(stored["autoStop"] as? Int == 0)
+    #expect(stored["motionDetection"] as? Bool == false)
     // Saved choices without it are left as they are.
     let current = Data(#"{"refreshRate":15,"autoStop":300}"#.utf8)
     defaults.set(current, forKey: "liveActivitySettings")
