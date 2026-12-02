@@ -2916,7 +2916,9 @@ struct MotionDetectionTests {
 }
 
 /// Motion & Fitness is a permission, asked for on opening the app as location is: once location
-/// is decided, so the two prompts come one after the other, and again from Settings.
+/// is allowed, so on first launch the two prompts come one after the other, and again from
+/// Settings. `requestPhoneAuthorization(isForeground:)` is what the compass screen calls on each
+/// activation, when the tour ends and when the location answer arrives.
 @Suite @MainActor
 struct MotionAccessRequestTests {
   let sensor: TestTravelSensor
@@ -2945,39 +2947,60 @@ struct MotionAccessRequestTests {
     sensor.receive?(.authorizationChanged)
   }
 
-  /// On first launch location is asked for first, and Motion & Fitness once location has an
-  /// answer, whatever it is.
-  @Test(arguments: [TravelAuthorization.authorized, .denied])
-  func motionIsAskedForOnceLocationIsAnswered(location: TravelAuthorization) async {
+  /// On first launch location is asked for first, and Motion & Fitness once location is allowed.
+  /// The prompts make the app inactive, and its return asks for neither again.
+  @Test(arguments: [false, true])
+  func motionIsAskedForOnceLocationIsAllowed(answerArrivesFirst: Bool) async {
     #expect(controller.motionAccess == .notDetermined)
     await controller.phoneBecameActive()
     #expect(sensor.requests == 1)
     #expect(motion.requests == 0)
-    answerLocation(location)
+    if answerArrivesFirst {
+      // Answered while the app is still inactive, so only the activation after it asks.
+      answerLocation(.authorized)
+      await controller.phoneBecameActive()
+    } else {
+      // Active again before iOS reports the answer, which then asks.
+      await controller.phoneBecameActive()
+      #expect(motion.requests == 0)
+      answerLocation(.authorized)
+      controller.requestPhoneAuthorization(isForeground: true)
+    }
     await controller.waitForMotionAccessRequest()
     #expect(motion.requests == 1)
     #expect(controller.motionAccess == .authorized)
-    // The prompts made the app inactive, and its return asks for neither again.
     await controller.phoneBecameActive()
+    controller.requestPhoneAuthorization(isForeground: true)
     await controller.waitForMotionAccessRequest()
     #expect(sensor.requests == 1)
     #expect(motion.requests == 1)
   }
 
-  /// The app becoming active again after the location prompt, before iOS reports the answer,
-  /// asks for motion as the answer would, and the answer arriving then doesn't ask again.
-  @Test func activationAfterTheLocationAnswerAsksForMotionOnce() async {
-    motion.holdsPrompt = true
+  /// The controller never asks by itself when location's answer arrives, as in the background
+  /// after a change in the Settings app; the next foreground activation asks.
+  @Test func aLocationAnswerAloneAsksForNothing() async {
     await controller.phoneBecameActive()
+    answerLocation(.authorized)
+    await controller.waitForMotionAccessRequest()
+    #expect(motion.requests == 0)
+    await controller.phoneBecameActive()
+    await controller.waitForMotionAccessRequest()
+    #expect(motion.requests == 1)
+  }
+
+  /// Motion is no use while location is refused, so it waits until location is allowed, as on a
+  /// return from the Settings app.
+  @Test(arguments: [TravelAuthorization.denied, .restricted])
+  func motionWaitsWhileLocationIsRefused(location: TravelAuthorization) async {
+    await controller.phoneBecameActive()
+    answerLocation(location)
+    await controller.phoneBecameActive()
+    await controller.waitForMotionAccessRequest()
+    #expect(motion.requests == 0)
     sensor.authorization = .authorized
     await controller.phoneBecameActive()
-    await waitForTheMotionPrompt()
-    #expect(motion.requests == 1)
-    sensor.receive?(.authorizationChanged)
-    #expect(motion.requests == 1)
-    motion.answerPrompt()
     await controller.waitForMotionAccessRequest()
-    #expect(controller.motionAccess == .authorized)
+    #expect(motion.requests == 1)
   }
 
   /// A location prompt that closed without an answer, as when the app left the foreground, leaves
@@ -2991,7 +3014,7 @@ struct MotionAccessRequestTests {
     #expect(controller.motionAccess == .notDetermined)
   }
 
-  /// With location already decided, as for someone updating the app, opening it asks for motion
+  /// With location already allowed, as for someone updating the app, opening it asks for motion
   /// once. A prompt that closes without an answer isn't asked again on return, but Settings asks.
   @Test func openingTheAppAsksOnceAndSettingsAsksAgain() async {
     sensor.authorization = .authorized
@@ -3013,14 +3036,16 @@ struct MotionAccessRequestTests {
     #expect(motion.requests == 2)
   }
 
-  /// Asking from Settings while the prompt may still be showing doesn't ask twice.
-  @Test func settingsDoesNotAskAgainWhileThePromptShows() async {
+  /// Asking again while the prompt may still be showing, from Settings, an activation or the
+  /// location answer, doesn't ask twice.
+  @Test func nothingAsksAgainWhileThePromptShows() async {
     sensor.authorization = .authorized
     motion.holdsPrompt = true
     await controller.phoneBecameActive()
     await waitForTheMotionPrompt()
     controller.askForMotionAccess()
     await controller.phoneBecameActive()
+    controller.requestPhoneAuthorization(isForeground: true)
     #expect(motion.requests == 1)
     motion.answerPrompt()
     await controller.waitForMotionAccessRequest()
@@ -3040,6 +3065,38 @@ struct MotionAccessRequestTests {
     controller.requestPhoneAuthorization(isForeground: true)
     await controller.waitForMotionAccessRequest()
     #expect(motion.requests == 1)
+  }
+
+  /// Opening the app during a drive, as in the car, doesn't ask, and the first opening after the
+  /// drive ends does.
+  @Test func motionIsNotAskedForDuringADrive() async {
+    sensor.authorization = .authorized
+    await controller.startLiveActivity(carWait: DriveSessionController.shortcutCarWait)
+    #expect(controller.isDriving)
+    await controller.phoneBecameActive()
+    await controller.waitForMotionAccessRequest()
+    #expect(motion.requests == 0)
+    await controller.endLiveActivity()
+    await controller.phoneBecameActive()
+    await controller.waitForMotionAccessRequest()
+    #expect(motion.requests == 1)
+  }
+
+  /// While a Start shortcut brings the app to the front, its activation doesn't ask, and once the
+  /// shortcut is done the next activation does. A hold after asking changes nothing.
+  @Test func aShortcutsHoldKeepsTheActivationFromAsking() async {
+    sensor.authorization = .authorized
+    controller.holdMotionAccessRequest(true)
+    await controller.phoneBecameActive()
+    await controller.waitForMotionAccessRequest()
+    #expect(motion.requests == 0)
+    controller.holdMotionAccessRequest(false)
+    await controller.phoneBecameActive()
+    await controller.waitForMotionAccessRequest()
+    #expect(motion.requests == 1)
+    controller.holdMotionAccessRequest(true)
+    controller.holdMotionAccessRequest(false)
+    #expect(controller.motionAccess == .authorized)
   }
 
   /// Access changed in the Settings app is read again on return, and decided access, or a phone

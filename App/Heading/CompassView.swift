@@ -177,6 +177,13 @@ struct CompassView: View {
       settingsButtonFocused = true
       drive.requestPhoneAuthorization(isForeground: scenePhase == .active)
     }
+    // iOS can report the answer to the location prompt after the app is active again, when that
+    // activation has already passed, so Motion & Fitness is asked for when the answer arrives,
+    // only while the app is active and the tour isn't showing.
+    .onChange(of: drive.setupStatus) { previous, _ in
+      guard previous == .permissionRequired, !onboarding.isTouring else { return }
+      drive.requestPhoneAuthorization(isForeground: scenePhase == .active)
+    }
     // A drive can end on its own while VoiceOver is on the button, as when its wait for CarPlay
     // passes, so focus moves to the gear, which keeps its place.
     .onChange(of: showsLiveActivityButton) { _, shown in

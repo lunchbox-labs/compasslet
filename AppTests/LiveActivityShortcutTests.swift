@@ -25,10 +25,16 @@ private final class FakeDrive: ShortcutDrive {
   var startEndsDrive = false
   var needsForeground = false
   private(set) var calls: [Call] = []
+  /// Whether Motion & Fitness requests are held, and whether they were at each foreground
+  /// continuation and start.
+  private(set) var holdsMotionAccessRequest = false
+  private(set) var heldAtForeground: [Bool] = []
+  private(set) var heldAtStart: [Bool] = []
 
   func startLiveActivity(carWait: TimeInterval) async {
     calls.append(.start)
     startWaits.append(carWait)
+    heldAtStart.append(holdsMotionAccessRequest)
     if startEndsDrive {
       isDriving = false
       compactStatus = .inactive
@@ -52,7 +58,12 @@ private final class FakeDrive: ShortcutDrive {
     return needsForeground
   }
 
-  func continueInForeground() { calls.append(.continueInForeground) }
+  func holdMotionAccessRequest(_ held: Bool) { holdsMotionAccessRequest = held }
+
+  func continueInForeground() {
+    calls.append(.continueInForeground)
+    heldAtForeground.append(holdsMotionAccessRequest)
+  }
 }
 
 private struct Declined: Error {}
@@ -117,6 +128,22 @@ struct LiveActivityShortcutTests {
     drive.needsForeground = true
     _ = await start(drive)
     #expect(drive.startWaits == [shortcutWait, shortcutWait])
+  }
+
+  /// Bringing the app to the front doesn't ask for Motion & Fitness until the Live Activity has
+  /// started again, or the user declined to continue, and a start in the background never holds.
+  @Test(arguments: [false, true])
+  func aForegroundStartHoldsTheMotionPromptUntilItIsDone(foregroundFails: Bool) async {
+    let drive = FakeDrive()
+    drive.needsForeground = true
+    _ = await start(drive, foregroundFails: foregroundFails)
+    #expect(drive.heldAtForeground == [true])
+    #expect(drive.heldAtStart == (foregroundFails ? [false] : [false, true]))
+    #expect(!drive.holdsMotionAccessRequest)
+    let background = FakeDrive()
+    _ = await start(background)
+    #expect(background.heldAtStart == [false])
+    #expect(background.heldAtForeground.isEmpty)
   }
 
   @Test func startAsksForTheChosenWait() async {
