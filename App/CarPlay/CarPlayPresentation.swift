@@ -16,7 +16,7 @@ struct CarPlayPresentation: Equatable {
     if setup != .ready {
       status =
         switch setup {
-        case .permissionRequired, .denied: "Enable location on iPhone while parked."
+        case .permissionRequired, .denied: "Allow location on iPhone while parked."
         case .restricted: "Location access is restricted on iPhone."
         case .servicesDisabled: "Turn on Location Services on iPhone while parked."
         case .preciseLocationRequired: "Enable Precise Location on iPhone while parked."

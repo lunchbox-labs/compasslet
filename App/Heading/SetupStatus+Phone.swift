@@ -4,7 +4,7 @@ extension DriveSessionController.SetupStatus {
   var notice: String? {
     switch self {
     case .ready: nil
-    case .permissionRequired: "Enable Location"
+    case .permissionRequired: "Allow Location"
     case .denied: "Location access denied"
     case .restricted: "Location access is restricted"
     case .servicesDisabled: "Location Services is off"
@@ -17,7 +17,7 @@ extension DriveSessionController.SetupStatus {
   var compactNotice: String {
     switch self {
     case .ready: "Location Enabled"
-    case .permissionRequired: "Enable Location"
+    case .permissionRequired: "Allow Location"
     case .denied: "Location denied"
     case .restricted: "Location restricted"
     case .servicesDisabled: "Location Services off"
