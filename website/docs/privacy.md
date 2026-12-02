@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated December 1, 2026_
+_Last updated December 2, 2026_
 
 The Compasslet app does not collect personal information. It has no account,
 advertising, analytics or tracking, and the app sends no data to Lunchbox Labs. Lunchbox
@@ -26,7 +26,7 @@ end once that time passes after you stop. Speed alone can't tell a car from a tr
 bicycle, so location use continues on those too, for up to 8 hours or until you end the Live
 Activity. Dismissing the Live Activity stops location use unless Compasslet is connected on
 CarPlay, where travel direction continues until a minute after CarPlay disconnects, or until
-you end it. With Motion Detection on, some of these times change, as
+you end it. With Motion & Fitness access, some of these times change, as
 [Motion Activity](#motion-activity) describes.
 
 Apart from the nearest-city lookup below, location is used only on your device as it
@@ -39,16 +39,17 @@ Privacy & Security › Location Services.
 
 ## Motion Activity
 
-Motion Detection is off unless you turn it on in Compasslet's Settings › Live Activity, which
-asks for Motion & Fitness access. While it is on and the Live Activity runs, Compasslet reads
-your iPhone's motion activity, such as whether you are in a vehicle or walking, to decide when
+Compasslet asks for Motion & Fitness access when you open it, once you've allowed location,
+while CarPlay isn't connected and the Live Activity isn't running.
+With that access, while the Live Activity runs, Compasslet reads your iPhone's motion activity,
+such as whether you are in a vehicle or walking, to decide when
 the Live Activity and its location use should end: they continue for at least 5 minutes at a
 stop while you are in a vehicle, and through slow traffic that moves faster than a walk, and
 they end about a minute after you walk away from the vehicle. Motion activity is used only on
 your device as it arrives, and it is not saved. Apart from one check each time Compasslet asks
 for access, which is how iOS shows its prompt, it is not read while the Live Activity isn't
-running. You can turn Motion Detection off in Compasslet, or turn off
-access in the Settings app under Privacy & Security › Motion & Fitness.
+running. You can change or turn off Motion & Fitness access at any time in the Settings app
+under Privacy & Security › Motion & Fitness.
 
 ## Nearest City
 

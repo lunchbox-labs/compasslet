@@ -8,7 +8,11 @@ struct CompassSettingsView: View {
   /// Present only in TestFlight test builds, so testers can tell which build they have.
   var testBuild = TestBuildIdentity(infoDictionary: Bundle.main.infoDictionary ?? [:])
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.openURL) private var openURL
   @AccessibilityFocusState private var closeFocused: Bool
+  /// Takes VoiceOver to the Motion & Fitness row once its prompt is answered, since the Allow
+  /// button that asked goes away.
+  @AccessibilityFocusState private var motionRowFocused: Bool
 
   var body: some View {
     NavigationStack {
@@ -19,18 +23,47 @@ struct CompassSettingsView: View {
         Section("CarPlay") {
           NavigationLink("Live Activity") { LiveActivitySettingsView() }
         }
-        Section("Location") {
-          LabeledContent("Location Enabled") {
-            Text(drive.setupStatus.locationEnabledValue).foregroundStyle(.primary)
+        // Each permission is one row, explained in its footer as the other settings are. The
+        // row's value is its status, or the action that changes it.
+        Section {
+          LabeledContent("Location") {
+            if let value = drive.setupStatus.permissionValue {
+              Text(value).foregroundStyle(.primary)
+            } else if drive.setupStatus == .permissionRequired {
+              actionButton("Allow", hint: "Asks for location access.") {
+                drive.askForLocationPermission()
+              }
+            } else if drive.setupStatus.canOpenSettings {
+              openSettingsButton(hint: drive.setupStatus.openSettingsHint)
+            }
           }
-          Text(drive.setupStatus.settingsDetail).foregroundStyle(.primary)
-          if drive.setupStatus == .permissionRequired {
-            Button("Enable Location") { drive.askForLocationPermission() }
-              .foregroundStyle(.tint)
-          } else if drive.setupStatus.canOpenSettings,
-            let url = URL(string: UIApplication.openSettingsURLString)
-          {
-            Link("Open Settings", destination: url).foregroundStyle(.tint)
+          // One element named from what it shows, as "Location, Allow", so two Allow or Open
+          // Settings buttons are told apart.
+          .accessibilityElement(children: .combine)
+        } header: {
+          Text("Permissions")
+        } footer: {
+          Text(drive.setupStatus.settingsDetail)
+        }
+        // A phone that doesn't report motion activity, as the simulator doesn't, has no row.
+        if let motion = drive.motionAccess {
+          Section {
+            LabeledContent("Motion & Fitness") {
+              if let value = motion.permissionValue {
+                Text(value).foregroundStyle(.primary)
+              } else if motion == .notDetermined {
+                actionButton("Allow", hint: "Asks for Motion & Fitness access.") {
+                  drive.askForMotionAccess()
+                }
+              } else {
+                openSettingsButton(
+                  hint: "Opens Compasslet’s page in the Settings app to allow Motion & Fitness.")
+              }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityFocused($motionRowFocused)
+          } footer: {
+            Text(motion.settingsDetail)
           }
         }
         Section {
@@ -105,6 +138,28 @@ struct CompassSettingsView: View {
     }
     .task {
       closeFocused = true
+    }
+    .onChange(of: drive.motionAccess) { previous, access in
+      if previous == .notDetermined, access != .notDetermined, access != nil {
+        motionRowFocused = true
+      }
+    }
+  }
+
+  /// A permission row's action, in place of its status, bordered so it reads as a button and
+  /// large so it is at least 44 points tall, since only the button and not its row takes a tap.
+  private func actionButton(
+    _ title: String, hint: String, action: @escaping () -> Void
+  ) -> some View {
+    Button(title, action: action)
+      .buttonStyle(.bordered)
+      .controlSize(.large)
+      .accessibilityHint(hint)
+  }
+
+  @ViewBuilder private func openSettingsButton(hint: String) -> some View {
+    if let url = URL(string: UIApplication.openSettingsURLString) {
+      actionButton("Open Settings", hint: hint) { openURL(url) }
     }
   }
 
@@ -197,5 +252,31 @@ struct PhoneLocationReadout: View {
     formatter.unitStyle = spoken ? .long : .medium
     formatter.numberFormatter.maximumFractionDigits = 0
     return formatter.string(from: value)
+  }
+}
+
+/// The phone's copy for Motion & Fitness access in Settings.
+extension MotionAuthorization {
+  /// The status beside "Motion & Fitness" in Settings, or nil where an action takes its place.
+  var permissionValue: String? {
+    switch self {
+    case .authorized: "Allowed"
+    case .restricted: "Restricted"
+    case .notDetermined, .denied: nil
+    }
+  }
+
+  /// What Settings says about Motion & Fitness.
+  var settingsDetail: String {
+    switch self {
+    case .authorized:
+      "Motion activity helps tell when you’re driving, so Compasslet can better judge when to end the Live Activity. It isn’t saved."
+    case .notDetermined: "Motion & Fitness permission has not been granted yet."
+    // It can also be off for the whole iPhone, so this doesn't say where.
+    case .denied:
+      "Allow Motion & Fitness so Compasslet can better judge when to end the Live Activity."
+    case .restricted:
+      "Motion & Fitness access is restricted by this device’s settings or management."
+    }
   }
 }

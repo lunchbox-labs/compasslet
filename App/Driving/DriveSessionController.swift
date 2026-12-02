@@ -91,6 +91,20 @@ final class DriveSessionController {
       return true
     }
   }
+  /// Whether Compasslet has asked for Motion & Fitness access in this process. iOS shows its
+  /// prompt only while access is undecided, and only to an app in front.
+  private enum MotionAccessRequest {
+    case notAsked
+    /// A Start shortcut is bringing the app to the front to start the Live Activity, so the
+    /// activation that causes doesn't ask. Back to `notAsked` once the shortcut is done.
+    case held
+    /// The prompt may be showing. The task ends once iOS has an answer; `number` tells this
+    /// request from a later one.
+    case asking(Task<Void, Never>, number: Int)
+    /// Asked in this process, whatever the answer. Opening the app doesn't ask again, but the
+    /// user can.
+    case asked
+  }
   /// Whether a drive reads the phone's motion activity, and what that last showed.
   private enum MotionReading: Equatable {
     case unread
@@ -262,9 +276,13 @@ final class DriveSessionController {
   private let autoStop: @MainActor () -> LiveActivityAutoStop
   /// The phone's motion activity, where the app can read it.
   private let motionSensor: (any MotionActivitySensor)?
-  /// The Motion Detection choice, read at each start and beat, so a change applies to the drive in
-  /// progress.
-  private let motionDetection: @MainActor () -> Bool
+  /// Motion & Fitness access as last read, or nil on a phone that doesn't report motion
+  /// activity. It is read again on each phone activation and after asking, since it can change in
+  /// the Settings app.
+  private(set) var motionAccess: MotionAuthorization?
+  @ObservationIgnored private var motionAccessRequest = MotionAccessRequest.notAsked
+  /// How many times Motion & Fitness has been asked for, which numbers each request.
+  @ObservationIgnored private var motionAccessRequests = 0
   @ObservationIgnored private var active = false
   @ObservationIgnored private var suppressed = false
   /// Whether the location prompt was asked for while permission is undecided. It clears once a
@@ -285,8 +303,7 @@ final class DriveSessionController {
     autoStop: @escaping @MainActor () -> LiveActivityAutoStop = {
       LiveActivityPreferences().autoStop
     },
-    motionSensor: (any MotionActivitySensor)? = nil,
-    motionDetection: @escaping @MainActor () -> Bool = { LiveActivityPreferences().motionDetection }
+    motionSensor: (any MotionActivitySensor)? = nil
   ) {
     self.sensor = sensor
     self.activity = activity
@@ -295,8 +312,8 @@ final class DriveSessionController {
     self.holdBackgroundTime = backgroundTime
     self.autoStop = autoStop
     self.motionSensor = motionSensor
-    self.motionDetection = motionDetection
     refreshSetupStatus()
+    refreshMotionAccess()
     observeAuthorization()
   }
 
@@ -324,6 +341,7 @@ final class DriveSessionController {
     await prepare()
     guard !Task.isCancelled else { return }
     refreshSetupStatus()
+    refreshMotionAccess()
     if setupStatus != .ready { stopDrive() }
     // A failed phone start shouldn't keep asking for a setting the user has since changed.
     if case .idle(liveActivityFailed: true) = state, activity.canStartActivities {
@@ -333,10 +351,25 @@ final class DriveSessionController {
   }
 
   /// Asks for location once while permission is undecided, so the inactive and active phases
-  /// that the prompt itself causes don't ask again.
+  /// that the prompt itself causes don't ask again. Once location is allowed, asks for Motion &
+  /// Fitness once in the same way, so on first launch the two prompts come one after the other.
+  /// Motion waits while location is refused, which leaves it no use, and while a drive runs or
+  /// the car shows, so the prompt doesn't come up in the car.
   func requestPhoneAuthorization(isForeground: Bool) {
-    guard isForeground, !requestedPermission else { return }
-    askForLocationPermission()
+    guard isForeground else { return }
+    refreshSetupStatus()
+    switch setupStatus {
+    case .permissionRequired:
+      if !requestedPermission { askForLocationPermission() }
+    case .ready, .preciseLocationRequired:
+      guard case .notAsked = motionAccessRequest, current == nil else { return }
+      // The route itself, since a notification can be missed while the app is suspended.
+      refreshCarAudio()
+      guard !isCarPlayConnected, !isCarAudioConnected else { return }
+      askForMotionAccess()
+    case .denied, .restricted, .servicesDisabled, .unavailable:
+      break
+    }
   }
 
   /// Asks for location because the user chose to, even if it was asked for before, as when the
@@ -349,6 +382,55 @@ final class DriveSessionController {
     requestedPermission = true
     sensor.requestAuthorization()
     refreshSetupStatus()
+  }
+
+  /// Asks for Motion & Fitness access because the user chose to, or after location was decided,
+  /// while access is undecided and no prompt for it may be showing.
+  func askForMotionAccess() {
+    refreshMotionAccess()
+    guard let motionSensor, motionAccess == .notDetermined else { return }
+    if case .asking = motionAccessRequest { return }
+    motionAccessRequests += 1
+    let number = motionAccessRequests
+    let task = Task { [weak self] in
+      await motionSensor.requestAuthorization()
+      self?.motionAccessAnswered(number)
+    }
+    motionAccessRequest = .asking(task, number: number)
+  }
+
+  /// iOS has answered request `number`, or its prompt closed.
+  private func motionAccessAnswered(_ number: Int) {
+    if case .asking(_, number: number) = motionAccessRequest { motionAccessRequest = .asked }
+    refreshMotionAccess()
+    if let session = current { refreshMotion(for: session) }
+  }
+
+  /// The phone app went to the background. A prompt closed by leaving the app may never get an
+  /// answer, so the request counts as made: opening the app doesn't ask again, but Allow in
+  /// Settings can.
+  func phoneEnteredBackground() {
+    if case .asking = motionAccessRequest { motionAccessRequest = .asked }
+  }
+
+  /// Keeps the activations a Start shortcut causes from asking for Motion & Fitness, whose prompt
+  /// could keep the Live Activity from starting, until `held` is false again.
+  func holdMotionAccessRequest(_ held: Bool) {
+    switch (held, motionAccessRequest) {
+    case (true, .notAsked): motionAccessRequest = .held
+    case (false, .held): motionAccessRequest = .notAsked
+    default: break
+    }
+  }
+
+  /// Waits for an answer to the Motion & Fitness prompt, if it may be showing.
+  func waitForMotionAccessRequest() async {
+    if case .asking(let task, _) = motionAccessRequest { await task.value }
+  }
+
+  private func refreshMotionAccess() {
+    let access = motionSensor.flatMap { $0.isAvailable ? $0.authorization : nil }
+    if motionAccess != access { motionAccess = access }
   }
 
   func carPlayConnected() {
@@ -664,13 +746,13 @@ final class DriveSessionController {
     }
   }
 
-  /// Starts reading motion activity when the Motion Detection choice is on, the app has access
-  /// and the drive's Live Activity is starting or showing, and stops reading it when any of those
-  /// ends. Motion that isn't read is unknown, so the drive falls back on speed and its timers.
+  /// Starts reading motion activity when the app has Motion & Fitness access and the drive's Live
+  /// Activity is starting or showing, and stops reading it when either ends. Motion that isn't
+  /// read is unknown, so the drive falls back on speed and its timers.
   private func refreshMotion(for session: DriveSession) {
     guard let motionSensor else { return }
     let wanted =
-      session.liveActivity.isRunning && motionDetection() && motionSensor.isAvailable
+      session.liveActivity.isRunning && motionSensor.isAvailable
       && motionSensor.authorization == .authorized
     guard wanted != session.readsMotion else { return }
     if wanted {

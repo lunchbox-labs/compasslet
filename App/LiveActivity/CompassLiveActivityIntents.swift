@@ -125,6 +125,7 @@ protocol ShortcutDrive: AnyObject {
   func startLiveActivity(carWait: TimeInterval) async
   func endLiveActivity() async
   func needsForegroundStart(waitingUpTo timeout: Duration) async -> Bool
+  func holdMotionAccessRequest(_ held: Bool)
 }
 
 extension DriveSessionController: ShortcutDrive {}
@@ -160,6 +161,10 @@ enum LiveActivityShortcut {
       !Task.isCancelled
     {
       await drive.endLiveActivity()
+      // Bringing the app to the front doesn't ask for Motion & Fitness, whose prompt could keep
+      // the Live Activity from starting, and the user may be in the car.
+      drive.holdMotionAccessRequest(true)
+      defer { drive.holdMotionAccessRequest(false) }
       do {
         try await continueInForeground()
       } catch {

@@ -10,6 +10,10 @@ final class TestMotionSensor: MotionActivitySensor {
   var receive: ((MotionActivityReading) -> Void)?
   /// What access becomes when it is asked for while undecided.
   var answer = MotionAuthorization.authorized
+  /// Whether asking waits for `answerPrompt()`, as while the system's prompt shows.
+  var holdsPrompt = false
+  /// Each request still waiting for the held prompt, so a second request while it shows counts.
+  private var prompts: [CheckedContinuation<Void, Never>] = []
   var requests = 0
   var starts = 0
   var stops = 0
@@ -23,8 +27,26 @@ final class TestMotionSensor: MotionActivitySensor {
 
   func requestAuthorization() async {
     requests += 1
-    if authorization == .notDetermined { authorization = answer }
+    guard authorization == .notDetermined else { return }
+    if holdsPrompt { await withCheckedContinuation { prompts.append($0) } }
+    authorization = answer
   }
+
+  /// Answers a prompt that `holdsPrompt` kept showing, for every request waiting on it.
+  func answerPrompt() {
+    let waiting = prompts
+    prompts = []
+    for prompt in waiting { prompt.resume() }
+  }
+
+  /// Answers only the oldest request waiting for a held prompt, as when its answer comes late.
+  func answerOldestPrompt() {
+    guard !prompts.isEmpty else { return }
+    prompts.removeFirst().resume()
+  }
+
+  /// How many requests wait for a held prompt.
+  var promptsShowing: Int { prompts.count }
 
   func start() {
     starts += 1

@@ -174,6 +174,12 @@ final class ScreenshotTests: XCTestCase {
     Screen(name: "settings-location-undecided") {
       ScreenshotTests.settings(location: .notDetermined)
     },
+    // Motion & Fitness is undecided, as after its prompt closed unanswered, so Settings offers
+    // the prompt, and refused, which offers the Settings app.
+    Screen(name: "settings-motion-undecided") { ScreenshotTests.settings(motion: .notDetermined) },
+    Screen(name: "settings-motion-denied") { ScreenshotTests.settings(motion: .denied) },
+    // Location refused with motion allowed, so only the location block links to the Settings app.
+    Screen(name: "settings-location-denied") { ScreenshotTests.settings(location: .denied) },
     Screen(name: "settings-diagnostics-export", onlyWhenNamed: true, presentsSheet: true) {
       AnyView(
         ScreenshotTests.settings().sheet(isPresented: .constant(true)) {
@@ -239,17 +245,6 @@ final class ScreenshotTests: XCTestCase {
     // The popover that explains when the Auto-Stop time starts.
     Screen(name: "settings-live-activity-auto-stop-info", showsPopover: true) {
       ScreenshotTests.liveActivitySettings(showingAutoStopInfo: true)
-    },
-    // Motion Detection on with access granted, and with access refused, which offers Settings.
-    Screen(name: "settings-live-activity-motion") {
-      ScreenshotTests.liveActivitySettings(motion: .authorized) { $0.motionDetection = true }
-    },
-    Screen(name: "settings-live-activity-motion-denied") {
-      ScreenshotTests.liveActivitySettings(motion: .denied) { $0.motionDetection = true }
-    },
-    // On, with access asked for and still undecided, which offers to ask again.
-    Screen(name: "settings-live-activity-motion-undecided") {
-      ScreenshotTests.liveActivitySettings { $0.motionDetection = true }
     },
     Screen(name: "live-activity") { AnyView(LiveActivityScreen()) },
     Screen(name: "live-activity-hidden-time") { AnyView(LiveActivityScreen(mode: .hidden)) },
@@ -666,7 +661,9 @@ final class ScreenshotTests: XCTestCase {
       }
       return controller
     }
-    let drive = drive(location: location)
+    // Motion activity reported and allowed, so the Settings sheet over the compass shows the
+    // same Motion & Fitness rows as the Settings captures.
+    let drive = drive(location: location, motion: TestMotionSensor())
     switch carPlay {
     case .disconnected: break
     case .connected: drive.carPlayConnected()
@@ -707,11 +704,18 @@ final class ScreenshotTests: XCTestCase {
     return onboarding
   }
 
+  /// Settings, with a phone that reports motion activity so that the Motion & Fitness rows
+  /// show, which the simulator's own wouldn't.
   private static func settings(
-    location: TravelAuthorization = .authorized, testBuild: TestBuildIdentity? = nil
+    location: TravelAuthorization = .authorized, motion: MotionAuthorization = .authorized,
+    testBuild: TestBuildIdentity? = nil
   ) -> AnyView {
-    AnyView(
-      CompassSettingsView(drive: drive(location: location), showTour: {}, testBuild: testBuild))
+    let motion = TestMotionSensor(authorization: motion)
+    // Asked for while undecided, access stays undecided, as while the system's prompt shows.
+    motion.answer = .notDetermined
+    return AnyView(
+      CompassSettingsView(
+        drive: drive(location: location, motion: motion), showTour: {}, testBuild: testBuild))
   }
 
   private static let sampleTestBuild = TestBuildIdentity(
@@ -729,21 +733,14 @@ final class ScreenshotTests: XCTestCase {
   }
 
   /// The Live Activity settings with their own unsaved choices, standard unless `change` sets them.
-  /// The Live Activity settings, with a phone that reports motion activity so that the Motion
-  /// Detection section shows, which the simulator's own wouldn't.
   private static func liveActivitySettings(
-    motion access: MotionAuthorization = .notDetermined, showingAutoStopInfo: Bool = false,
-    _ change: (inout LiveActivityPreferences) -> Void = { _ in }
+    showingAutoStopInfo: Bool = false, _ change: (inout LiveActivityPreferences) -> Void = { _ in }
   ) -> AnyView {
     let store = LiveActivitySettingsStore(defaults: nil)
     store.update(change)
-    let motion = TestMotionSensor(authorization: access)
-    // Asked for while undecided, access stays undecided, as while the system's prompt shows.
-    motion.answer = .notDetermined
     return AnyView(
       NavigationStack {
-        LiveActivitySettingsView(
-          store: store, motion: motion, showingAutoStopInfo: showingAutoStopInfo)
+        LiveActivitySettingsView(store: store, showingAutoStopInfo: showingAutoStopInfo)
       })
   }
 
@@ -752,10 +749,12 @@ final class ScreenshotTests: XCTestCase {
       NavigationStack { AppearanceOptionEditor(surface: nil, option: option, store: .shared) })
   }
 
-  private static func drive(location: TravelAuthorization) -> DriveSessionController {
+  private static func drive(
+    location: TravelAuthorization, motion: TestMotionSensor? = nil
+  ) -> DriveSessionController {
     DriveSessionController(
       sensor: TestTravelSensor(authorization: location, showsSystemPrompt: true),
-      activity: TestActivityPresenter(), clock: TestDriveClock(now: Date()))
+      activity: TestActivityPresenter(), clock: TestDriveClock(now: Date()), motionSensor: motion)
   }
 }
 

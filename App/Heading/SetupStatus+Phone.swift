@@ -4,7 +4,7 @@ extension DriveSessionController.SetupStatus {
   var notice: String? {
     switch self {
     case .ready: nil
-    case .permissionRequired: "Enable Location"
+    case .permissionRequired: "Allow Location"
     case .denied: "Location access denied"
     case .restricted: "Location access is restricted"
     case .servicesDisabled: "Location Services is off"
@@ -17,7 +17,7 @@ extension DriveSessionController.SetupStatus {
   var compactNotice: String {
     switch self {
     case .ready: "Location Enabled"
-    case .permissionRequired: "Enable Location"
+    case .permissionRequired: "Allow Location"
     case .denied: "Location denied"
     case .restricted: "Location restricted"
     case .servicesDisabled: "Location Services off"
@@ -26,11 +26,13 @@ extension DriveSessionController.SetupStatus {
     }
   }
 
-  /// The value beside "Location Enabled" in Settings.
-  var locationEnabledValue: String {
+  /// The status beside "Location" in Settings, or nil where an action takes its place.
+  var permissionValue: String? {
     switch self {
-    case .ready, .preciseLocationRequired: "Yes"
-    case .permissionRequired, .denied, .restricted, .servicesDisabled, .unavailable: "No"
+    case .ready: "Allowed"
+    case .restricted: "Restricted"
+    case .unavailable: "Unavailable"
+    case .permissionRequired, .denied, .servicesDisabled, .preciseLocationRequired: nil
     }
   }
 
@@ -48,6 +50,19 @@ extension DriveSessionController.SetupStatus {
     case .preciseLocationRequired:
       "Location is allowed, but CarPlay travel direction needs Precise Location."
     case .unavailable: "Travel direction is unavailable on this device."
+    }
+  }
+
+  /// What Open Settings does in Settings, for a status it can change, saying what to turn on
+  /// there, since the row shows no status in its place.
+  var openSettingsHint: String {
+    switch self {
+    case .servicesDisabled:
+      "Opens the Settings app, where Location Services is under Privacy & Security."
+    case .preciseLocationRequired:
+      "Opens Compasslet’s page in the Settings app to turn on Precise Location."
+    case .ready, .permissionRequired, .denied, .restricted, .unavailable:
+      "Opens Compasslet’s page in the Settings app to allow location."
     }
   }
 

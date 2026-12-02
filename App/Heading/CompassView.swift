@@ -147,11 +147,13 @@ struct CompassView: View {
       guard scenePhase == .active else {
         compass.stop(preservingLastReading: true)
         location.stop(preservingLastReading: true)
+        if scenePhase == .background { drive.phoneEnteredBackground() }
         return
       }
       // The phone readouts don't depend on ending leftover Live Activities, so the sensors
       // start without waiting for it. Cleanup still runs if this task is already cancelled.
-      // The location prompt waits for the first-launch tour so it doesn't cover it.
+      // The location and Motion & Fitness prompts wait for the first-launch tour so they don't
+      // cover it.
       async let activation: Void = drive.phoneBecameActive(
         requestingPermission: !onboarding.isTouring)
       guard !Task.isCancelled else { return }
@@ -174,6 +176,14 @@ struct CompassView: View {
     .onChange(of: onboarding.isTouring) { _, touring in
       guard !touring else { return }
       settingsButtonFocused = true
+      drive.requestPhoneAuthorization(isForeground: scenePhase == .active)
+    }
+    // iOS can report that location is allowed, after the location prompt or a change in the
+    // Settings app, once the app's activation has already passed, so Motion & Fitness is asked for
+    // then, only while the app is active and the tour isn't showing.
+    .onChange(of: drive.setupStatus) { _, status in
+      guard status == .ready || status == .preciseLocationRequired, !onboarding.isTouring
+      else { return }
       drive.requestPhoneAuthorization(isForeground: scenePhase == .active)
     }
     // A drive can end on its own while VoiceOver is on the button, as when its wait for CarPlay

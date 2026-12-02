@@ -16,8 +16,9 @@ Open failure states are listed here and under their machine, each tracked as an 
   keeps such a drive, so it ends only once it has stood still, or moved slower than driving
   speed, for its whole wait. Once something has played through the car and stopped, the drive
   counts the car as gone, and that wait is the auto-stop delay, a minute by default. With
-  [motion detection](#motion-detection) on, a vehicle that motion activity shows gets at least
-  five minutes for a stop. See [Car presence](#car-presence-and-the-absence-limit).
+  Motion & Fitness access ([motion detection](#motion-detection)), a vehicle that motion
+  activity shows gets at least five minutes for a stop. See
+  [Car presence](#car-presence-and-the-absence-limit).
 
 These are fixed:
 
@@ -69,9 +70,10 @@ active.
 | --- | --- | --- |
 | [Location eligibility](#location-eligibility) | `DriveSessionController.setupStatus` | No (read from Core Location) |
 | [Location permission request](#location-permission-request) | `DriveSessionController.requestedPermission` | No |
+| [Motion & Fitness access request](#motion--fitness-access-request) | `DriveSessionController.motionAccessRequest` | No (iOS keeps the access) |
 | [Drive session](#drive-session) | `DriveSessionController.state` | No |
 | [Car presence and the absence limit](#car-presence-and-the-absence-limit) | `DriveSession.car`, `DriveSessionController` | No (the auto-stop choice does, in `UserDefaults`) |
-| [Motion detection](#motion-detection) | `DriveSession.motionReading`, `LiveActivitySettingsView` | No (the Motion Detection choice does, in `UserDefaults`, and iOS keeps the access) |
+| [Motion detection](#motion-detection) | `DriveSession.motionReading` | No (iOS keeps the access) |
 | [Live Activity lifecycle](#live-activity-lifecycle) | `DriveSession.liveActivity`, `CompassActivityController` | The system activity does |
 | [Live Activity content](#live-activity-content) | `CompassActivityController` | The last content state and the update frequency choice do |
 | [Background start intent](#background-start-intent) | `StartLiveActivityIntent` | No |
@@ -102,7 +104,8 @@ stateDiagram-v2
     [*] --> ready: authorized, full accuracy
 ```
 
-It is refreshed at creation, on phone activation, after the permission request, on CarPlay
+It is refreshed at creation, on phone activation, when the phone asks for permissions
+(`requestPhoneAuthorization`), after the permission request, on CarPlay
 activation, on a manual start, on each drive heartbeat, on each sensor event, and on
 `authorizationChanged` while no drive runs (`observeAuthorization`). Any state other than
 `ready` ends a running drive (`phoneBecameActive`, `beat` and `receive`).
@@ -122,18 +125,107 @@ or the user choosing Ask Next Time in Settings) can ask again.
 Phone activation asks through `requestPhoneAuthorization` (line 104): only in the foreground,
 never while the welcome tour is showing (`CompassView.swift:164` and `:186`), and not when it
 already asked in this period, so the inactive and active phases the prompt itself causes don't
-ask twice. Enable Location, on the main screen's location notice or in the Settings sheet, asks
-directly, even after a prompt that closed without an answer.
+ask twice. Allow Location on the main screen's location notice, or Allow beside Location in the
+Settings sheet, asks directly, even after a prompt that closed without an answer.
 
 ```mermaid
 stateDiagram-v2
     direction LR
     [*] --> NotAsked
     NotAsked --> Asked: foreground activation or tour ends, notDetermined
-    NotAsked --> Asked: Enable Location
-    Asked --> Asked: Enable Location (activations don't ask again)
+    NotAsked --> Asked: Allow Location or Allow
+    Asked --> Asked: Allow Location or Allow (activations don't ask again)
     Asked --> NotAsked: permission decided
 ```
+
+Once location is allowed, the same activations ask for Motion & Fitness instead (see
+[Motion & Fitness access request](#motion--fitness-access-request)).
+
+## Motion & Fitness access request
+
+Motion & Fitness is a permission, asked for on opening the app as location is, so the two
+prompts come one after the other on first launch. iOS holds the access (`MotionAuthorization`,
+read from `MotionActivitySensor.authorization`): `notDetermined`, `authorized`, `denied` or
+`restricted`. `DriveSessionController.motionAccess` is the access as last read, or nil on a
+phone that doesn't report motion activity, as the simulator doesn't. It is read at creation, on
+each phone activation (`phoneBecameActive`, so a change in the Settings app shows on return)
+and after asking.
+
+`DriveSessionController.motionAccessRequest` (`App/Driving/DriveSessionController.swift`) is
+one value: `notAsked`, `held` while a Start shortcut brings the app to the front, `asking` with
+the task that waits for the answer and the request's number, or `asked`. `askForMotionAccess`
+asks only while access is `notDetermined` and no prompt may be showing
+(`DeviceMotionActivitySensor.requestAuthorization` in
+`App/Driving/DeviceMotionActivitySensor.swift` reads the present moment's activity, which makes
+iOS show its prompt). When iOS answers, `motionAccessAnswered` sets `asked` if that request is
+still the one `asking`, reads the access again and refreshes the running drive's motion reading,
+so access allowed from Settings during a drive applies at once. `phoneEnteredBackground`, which
+`CompassView` calls when the phone scene goes to the background, turns `asking` into `asked`: a
+prompt closed by leaving the app may never be answered, so opening the app doesn't ask again but
+Allow in Settings can, and the late answer to the first request doesn't end the second.
+
+It is asked for in two ways:
+
+- `requestPhoneAuthorization`, which refreshes `setupStatus` first, while `notAsked`, location
+  is allowed (`ready` or `preciseLocationRequired`), no drive runs and neither CarPlay nor car
+  audio shows, reading the audio route itself (`refreshCarAudio`) since its notification can be
+  missed while the app is suspended. `CompassView` calls it on each foreground activation without the welcome tour,
+  when the tour ends, and when `setupStatus` becomes `ready` or `preciseLocationRequired` while
+  the app is active and the tour isn't showing. iOS can report that location is allowed, after
+  its prompt or a change in the Settings app, either before or after the activation, so
+  whichever comes second asks, and only ever with the app active. So on first launch motion
+  follows location; an update that finds location allowed asks on first opening; location
+  refused, restricted or off leaves motion unasked until it is allowed; and a prompt that
+  closed without an answer isn't asked again on return. Opening the app in the car doesn't
+  ask.
+- Allow beside Motion & Fitness in the Settings sheet's Permissions section
+  (`CompassSettingsView`), which asks even after `asked`, but not while `asking`.
+
+`LiveActivityShortcut.start` holds the request (`holdMotionAccessRequest`) from just before it
+brings the app to the front until it has started the Live Activity again or the user declined,
+since the prompt could keep the Live Activity from starting and the user may be in the car. The
+drive it ended isn't running during that activation, so the drive check alone wouldn't stop it.
+
+Nothing asks in the background: the location observer (`observeAuthorization`) only refreshes
+the status. The Permissions section's Motion & Fitness row shows Allowed or Restricted, or in
+their place an Allow button while access is `notDetermined` and Open Settings while it is
+`denied`, and moves VoiceOver to the row once its prompt is answered, since the button goes
+away.
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> NotAsked
+    NotAsked --> Held: Start shortcut brings the app to the front
+    Held --> NotAsked: shortcut done
+    NotAsked --> Asking: active, no tour, location allowed, no drive or car, notDetermined
+    NotAsked --> Asking: Allow in Settings
+    Held --> Asking: Allow in Settings
+    Asked --> Asking: Allow in Settings, still notDetermined
+    Asking --> Asked: iOS answers that request
+    Asking --> Asked: app goes to the background
+```
+
+`asked` lasts for the process. Access can't return to `notDetermined` while the app runs except
+through a reset of the privacy settings, which iOS ends the app for. Builds before this saved a
+Motion Detection choice under `motionDetection` with the Live Activity choices;
+`LiveActivityPreferences.withdrawnKeys` lists it, so the first launch saves the choices again
+without it, and access alone now decides whether a drive reads motion.
+
+`MotionAccessRequestTests` in `DriveSessionControllerTests.swift` covers, with
+`TestMotionSensor` and `TestTravelSensor`: asking once location is allowed, with the answer
+arriving before or after the activation, and not again on the activations the prompts cause; a
+location answer alone; location refused or restricted, then allowed; an unanswered location
+prompt; an update with location allowed, a motion prompt closed without an answer and Settings
+asking again; nothing asking twice while the prompt shows; leaving the app with the prompt
+showing, then Settings asking again; the background and the tour; a drive; CarPlay or car audio
+without a drive; a Start shortcut's hold, before and after asking; and decided or unavailable
+access. `LiveActivityShortcutTests`
+covers the shortcut holding the request through a foreground start and releasing it when the
+user declines. `CompassView`'s calls aren't unit tested. Device checks
+([Development](Developer-Development#device-validation)): how iOS orders the two prompts,
+whether its motion prompt survives the app leaving the foreground, and what iOS reports with
+Fitness Tracking off for the whole iPhone.
 
 ## Drive session
 
@@ -235,7 +327,7 @@ run while a drive does, both in process, so they only advance while the process 
 
 ## Car presence and the absence limit
 
-[Motion detection](#motion-detection), when the user has turned it on, changes how long an
+With Motion & Fitness access, [motion detection](#motion-detection) changes how long an
 absence lasts, as that section describes; what follows is the absence without it.
 
 Two signals show the car: Compasslet's CarPlay scene (`isCarPlayConnected`) and the iPhone
@@ -358,37 +450,20 @@ and `LiveActivitySettingsStore.init` saves the choices again without it when
 
 ## Motion detection
 
-With the Motion Detection choice on, a drive reads the iPhone's motion activity to tell a
-vehicle, moving or stopped, from walking away, which speed and the audio route can't
-([#391](https://github.com/lunchbox-labs/compasslet/issues/391)). Three machines meet here: the
-choice and its access, whether a drive reads motion, and what motion shows.
-
-**The choice and its access.** `LiveActivityPreferences.motionDetection`
-(`Sources/CompassCore/LiveActivityPreferences.swift`) is off until the user turns on Motion
-Detection in `LiveActivitySettingsView` (`App/Heading/LiveActivitySettingsView.swift`), and is
-saved with the other Live Activity choices. iOS holds the access (`MotionAuthorization`, read from
-`MotionActivitySensor.authorization`): `notDetermined`, `authorized`, `denied` or `restricted`.
-Turning the switch on, and opening the screen with it on, call `askForMotionAccess`, which asks
-only while access is undecided (`DeviceMotionActivitySensor.requestAuthorization` in
-`App/Driving/DeviceMotionActivitySensor.swift` reads the present moment's activity, which makes
-iOS show its prompt) and then reads the access again. The screen reads it again on each return to
-the app, since it can change in the Settings app. With the switch on and access `denied`, the
-section says so and links to the Settings app; `restricted` says so without a link. Access can
-also stay undecided with the switch on, as after the choice is restored to a new iPhone or the
-privacy settings are reset: once asking has left it undecided (`answeredMotionAccess`), the
-section says that motion isn't used and offers Allow Access, which asks again. Until access is
-`authorized` a drive reads no motion and keeps its timers. A phone that
-doesn't report motion activity, as the simulator doesn't, shows no section. Nothing else asks
-for access: a drive never does, because iOS shows the prompt only to an app in front.
+With Motion & Fitness access, a drive reads the iPhone's motion activity to tell a vehicle,
+moving or stopped, from walking away, which speed and the audio route can't
+([#391](https://github.com/lunchbox-labs/compasslet/issues/391)). Two machines meet here:
+whether a drive reads motion, and what motion shows. How access is asked for is the
+[Motion & Fitness access request](#motion--fitness-access-request).
 
 **Whether a drive reads motion.** `DriveSession.motionReading` is `unread`, or `read` with what
 motion last showed, so a drive that doesn't read motion can't hold a stale reading. It is `read`
 while all of these hold, and `refreshMotion` in `DriveSessionController` starts or stops the
 sensor when that changes:
-the choice is on, the phone reports motion activity, access is `authorized`, and the drive's Live
-Activity is `starting` or `active`. It is checked when the drive starts, whenever the Live
-Activity's status changes (`setLiveActivity`) and on every heartbeat, so a change of the choice or
-of access applies within a second. `stopDrive` stops the sensor (`stopReadingMotion`). An
+the phone reports motion activity, access is `authorized`, and the drive's Live Activity is
+`starting` or `active`. It is checked when the drive starts, whenever the Live Activity's status
+changes (`setLiveActivity`), after asking for access and on every heartbeat, so a change of
+access applies within a second. `stopDrive` stops the sensor (`stopReadingMotion`). An
 unread drive's motion is `unknown`, so a drive that no longer reads motion behaves as one that
 never did. `DeviceMotionActivitySensor` counts its starts and drops a reading that was on its way
 when the updates stopped, so it can't reach the next drive.
@@ -464,8 +539,9 @@ second applies only where the process survives the change. Which of the two happ
 check ([Development](Developer-Development#device-validation)).
 
 `MotionDetectionTests` in `DriveSessionControllerTests.swift` covers, with `TestMotionSensor`:
-what it takes to read motion and what stops it, including a change of the choice or of access
-during a drive and a dismissed Live Activity; the stop allowance after car audio stops, with a
+what it takes to read motion and what stops it, including access lost or allowed during a drive,
+in the Settings app or from Compasslet's Settings, and a dismissed Live Activity; the stop
+allowance after car audio stops, with a
 longer auto-stop, during a short wait, after the scene has gone or the car was driven on, and
 not for a car the scene showed leaving, whichever of the scene and car audio reports it first;
 slow traffic in a moving
