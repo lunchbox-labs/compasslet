@@ -91,6 +91,16 @@ final class DriveSessionController {
       return true
     }
   }
+  /// Whether Compasslet has asked for Motion & Fitness access in this process. iOS shows its
+  /// prompt only while access is undecided, and only to an app in front.
+  private enum MotionAccessRequest {
+    case notAsked
+    /// The prompt may be showing. The task ends once iOS has an answer.
+    case asking(Task<Void, Never>)
+    /// Asked in this process, whatever the answer. Opening the app doesn't ask again, but the
+    /// user can.
+    case asked
+  }
   /// Whether a drive reads the phone's motion activity, and what that last showed.
   private enum MotionReading: Equatable {
     case unread
@@ -262,9 +272,11 @@ final class DriveSessionController {
   private let autoStop: @MainActor () -> LiveActivityAutoStop
   /// The phone's motion activity, where the app can read it.
   private let motionSensor: (any MotionActivitySensor)?
-  /// The Motion Detection choice, read at each start and beat, so a change applies to the drive in
-  /// progress.
-  private let motionDetection: @MainActor () -> Bool
+  /// Motion & Fitness access as last read, or nil on a phone that doesn't report motion
+  /// activity. It is read again on each phone activation and after asking, since it can change in
+  /// the Settings app.
+  private(set) var motionAccess: MotionAuthorization?
+  @ObservationIgnored private var motionAccessRequest = MotionAccessRequest.notAsked
   @ObservationIgnored private var active = false
   @ObservationIgnored private var suppressed = false
   /// Whether the location prompt was asked for while permission is undecided. It clears once a
@@ -285,8 +297,7 @@ final class DriveSessionController {
     autoStop: @escaping @MainActor () -> LiveActivityAutoStop = {
       LiveActivityPreferences().autoStop
     },
-    motionSensor: (any MotionActivitySensor)? = nil,
-    motionDetection: @escaping @MainActor () -> Bool = { LiveActivityPreferences().motionDetection }
+    motionSensor: (any MotionActivitySensor)? = nil
   ) {
     self.sensor = sensor
     self.activity = activity
@@ -295,8 +306,8 @@ final class DriveSessionController {
     self.holdBackgroundTime = backgroundTime
     self.autoStop = autoStop
     self.motionSensor = motionSensor
-    self.motionDetection = motionDetection
     refreshSetupStatus()
+    refreshMotionAccess()
     observeAuthorization()
   }
 
@@ -324,6 +335,7 @@ final class DriveSessionController {
     await prepare()
     guard !Task.isCancelled else { return }
     refreshSetupStatus()
+    refreshMotionAccess()
     if setupStatus != .ready { stopDrive() }
     // A failed phone start shouldn't keep asking for a setting the user has since changed.
     if case .idle(liveActivityFailed: true) = state, activity.canStartActivities {
@@ -333,10 +345,16 @@ final class DriveSessionController {
   }
 
   /// Asks for location once while permission is undecided, so the inactive and active phases
-  /// that the prompt itself causes don't ask again.
+  /// that the prompt itself causes don't ask again. Once location is decided, asks for Motion &
+  /// Fitness the same way, so the two prompts come one after the other.
   func requestPhoneAuthorization(isForeground: Bool) {
-    guard isForeground, !requestedPermission else { return }
-    askForLocationPermission()
+    guard isForeground else { return }
+    refreshSetupStatus()
+    if setupStatus == .permissionRequired {
+      if !requestedPermission { askForLocationPermission() }
+    } else if case .notAsked = motionAccessRequest {
+      askForMotionAccess()
+    }
   }
 
   /// Asks for location because the user chose to, even if it was asked for before, as when the
@@ -349,6 +367,32 @@ final class DriveSessionController {
     requestedPermission = true
     sensor.requestAuthorization()
     refreshSetupStatus()
+  }
+
+  /// Asks for Motion & Fitness access because the user chose to, or after location was decided,
+  /// while access is undecided and no prompt for it may be showing.
+  func askForMotionAccess() {
+    refreshMotionAccess()
+    guard let motionSensor, motionAccess == .notDetermined else { return }
+    if case .asking = motionAccessRequest { return }
+    motionAccessRequest = .asking(
+      Task { [weak self] in
+        await motionSensor.requestAuthorization()
+        guard let self else { return }
+        self.motionAccessRequest = .asked
+        self.refreshMotionAccess()
+        if let session = self.current { self.refreshMotion(for: session) }
+      })
+  }
+
+  /// Waits for an answer to the Motion & Fitness prompt, if it may be showing.
+  func waitForMotionAccessRequest() async {
+    if case .asking(let task) = motionAccessRequest { await task.value }
+  }
+
+  private func refreshMotionAccess() {
+    let access = motionSensor.flatMap { $0.isAvailable ? $0.authorization : nil }
+    if motionAccess != access { motionAccess = access }
   }
 
   func carPlayConnected() {
@@ -561,7 +605,14 @@ final class DriveSessionController {
 
   private func observeAuthorization() {
     sensor.receive = { [weak self] event in
-      if case .authorizationChanged = event { self?.refreshSetupStatus() }
+      guard let self, case .authorizationChanged = event else { return }
+      let asked = self.requestedPermission
+      self.refreshSetupStatus()
+      // The answer to the location prompt, which shows only to an app in front, so Motion &
+      // Fitness can be asked for next.
+      if asked, !self.requestedPermission, case .notAsked = self.motionAccessRequest {
+        self.askForMotionAccess()
+      }
     }
   }
 
@@ -664,13 +715,13 @@ final class DriveSessionController {
     }
   }
 
-  /// Starts reading motion activity when the Motion Detection choice is on, the app has access
-  /// and the drive's Live Activity is starting or showing, and stops reading it when any of those
-  /// ends. Motion that isn't read is unknown, so the drive falls back on speed and its timers.
+  /// Starts reading motion activity when the app has Motion & Fitness access and the drive's Live
+  /// Activity is starting or showing, and stops reading it when either ends. Motion that isn't
+  /// read is unknown, so the drive falls back on speed and its timers.
   private func refreshMotion(for session: DriveSession) {
     guard let motionSensor else { return }
     let wanted =
-      session.liveActivity.isRunning && motionDetection() && motionSensor.isAvailable
+      session.liveActivity.isRunning && motionSensor.isAvailable
       && motionSensor.authorization == .authorized
     guard wanted != session.readsMotion else { return }
     if wanted {

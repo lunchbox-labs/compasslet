@@ -57,15 +57,15 @@ Compasslet can't tell a car from a train, a bus or a bicycle by speed, so the Li
 Activity keeps running on those too. Tap or run End Live Activity to end it. Driving doesn't
 start a Live Activity, and it doesn't keep one you dismissed.
 
-Turn on [Motion Detection](#motion-detection) to let Compasslet tell a stop at a light from
+With [Motion & Fitness access](#motion-activity), Compasslet can tell a stop at a light from
 walking away from the car.
 
-### Motion Detection
+### Motion Activity
 
-Settings › Live Activity › Motion Detection is off unless you turn it on. Turning it on asks
-for Motion & Fitness access. With it, Compasslet reads your iPhone's motion activity while the
-Live Activity runs, so it can tell a stop at a light from walking away from the car. When it
-can't find CarPlay:
+Compasslet asks for Motion & Fitness access when you first open it, once you've answered the
+location prompt. With it, Compasslet reads your iPhone's motion activity while the Live
+Activity runs, so it can tell a stop at a light from walking away from the car. When it can't
+find CarPlay:
 
 - Once you walk away from the car, the Live Activity ends about a minute later, whatever the
   Wait Time or Auto-Stop is set to. Auto-Stop at Never still keeps it running after CarPlay
@@ -83,10 +83,11 @@ another way, as in a wheelchair, or it isn't sure, the times in the second point
 stop. When motion shows nothing clear, the Wait Time and Auto-Stop time apply as described
 above.
 
-If Motion & Fitness access is off or was never given, the setting says so and offers Open
-Settings or Allow Access; until then Compasslet works as it does with the setting off. Access
-can be off for Compasslet or, under Privacy & Security › Motion & Fitness in the Settings app,
-for the whole iPhone. Motion activity isn't saved.
+Compasslet's Settings › Permissions shows whether Compasslet has Motion & Fitness access. If
+you haven't answered the prompt, Enable Motion & Fitness asks again; if access is off, Open
+Settings takes you to the Settings app. Until you allow it, the Wait Time and Auto-Stop time
+apply as described above. Access can be off for Compasslet or, under Privacy & Security ›
+Motion & Fitness in the Settings app, for the whole iPhone. Motion activity isn't saved.
 
 ### Live Activity Settings
 
@@ -103,10 +104,9 @@ In Compasslet's Settings › Live Activity:
   CarPlay disconnects whatever Auto-Stop is set to, and a Live Activity started from Shortcuts
   or Siri away from the car still ends after the Start Live Activity action's Wait Time passes
   without driving unless CarPlay connects. The same goes for a Live Activity started again away
-  from the car from Shortcuts or Siri.
-- **Motion Detection** lets Compasslet use your iPhone's motion activity to tell a stop at a
-  light from walking away from the car, which changes when the Live Activity ends whatever
-  Auto-Stop is set to, except Never. See [Motion Detection](#motion-detection).
+  from the car from Shortcuts or Siri. With Motion & Fitness access, motion activity also
+  changes when it ends, whatever Auto-Stop is set to except Never. See
+  [Motion Activity](#motion-activity).
 
 ### Start Live Activity Wait Time
 
@@ -117,5 +117,5 @@ have its own. Shortcuts made before the option existed, and asking Siri, use 15 
 Opening Compasslet on CarPlay keeps the Live Activity running, and [driving](#while-you-drive)
 starts the wait again. A shorter Wait Time ends the Live Activity sooner after you park, and
 also at any stop longer than it, or longer than 5 minutes with
-[Motion Detection](#motion-detection) on. Until it ends, Compasslet keeps using your location,
+[Motion & Fitness access](#motion-activity). Until it ends, Compasslet keeps using your location,
 which uses more battery.

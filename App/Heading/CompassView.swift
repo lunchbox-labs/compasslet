@@ -151,7 +151,8 @@ struct CompassView: View {
       }
       // The phone readouts don't depend on ending leftover Live Activities, so the sensors
       // start without waiting for it. Cleanup still runs if this task is already cancelled.
-      // The location prompt waits for the first-launch tour so it doesn't cover it.
+      // The location and Motion & Fitness prompts wait for the first-launch tour so they don't
+      // cover it.
       async let activation: Void = drive.phoneBecameActive(
         requestingPermission: !onboarding.isTouring)
       guard !Task.isCancelled else { return }
