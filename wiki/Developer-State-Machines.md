@@ -125,7 +125,7 @@ or the user choosing Ask Next Time in Settings) can ask again.
 Phone activation asks through `requestPhoneAuthorization` (line 104): only in the foreground,
 never while the welcome tour is showing (`CompassView.swift:164` and `:186`), and not when it
 already asked in this period, so the inactive and active phases the prompt itself causes don't
-ask twice. Enable Location on the main screen's location notice, or Allow beside Location in the
+ask twice. Allow Location on the main screen's location notice, or Allow beside Location in the
 Settings sheet, asks directly, even after a prompt that closed without an answer.
 
 ```mermaid
@@ -133,8 +133,8 @@ stateDiagram-v2
     direction LR
     [*] --> NotAsked
     NotAsked --> Asked: foreground activation or tour ends, notDetermined
-    NotAsked --> Asked: Enable Location or Allow
-    Asked --> Asked: Enable Location or Allow (activations don't ask again)
+    NotAsked --> Asked: Allow Location or Allow
+    Asked --> Asked: Allow Location or Allow (activations don't ask again)
     Asked --> NotAsked: permission decided
 ```
 
