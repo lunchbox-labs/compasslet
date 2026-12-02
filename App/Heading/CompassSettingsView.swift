@@ -9,6 +9,9 @@ struct CompassSettingsView: View {
   var testBuild = TestBuildIdentity(infoDictionary: Bundle.main.infoDictionary ?? [:])
   @Environment(\.dismiss) private var dismiss
   @AccessibilityFocusState private var closeFocused: Bool
+  /// Takes VoiceOver to the Motion & Fitness row once its prompt is answered, since the button
+  /// that asked goes away.
+  @AccessibilityFocusState private var motionRowFocused: Bool
 
   var body: some View {
     NavigationStack {
@@ -35,6 +38,7 @@ struct CompassSettingsView: View {
             LabeledContent("Motion & Fitness Enabled") {
               Text(motion.enabledValue).foregroundStyle(.primary)
             }
+            .accessibilityFocused($motionRowFocused)
             Text(motion.settingsDetail).foregroundStyle(.primary)
             if motion == .notDetermined {
               Button("Enable Motion & Fitness") { drive.askForMotionAccess() }
@@ -117,6 +121,11 @@ struct CompassSettingsView: View {
     }
     .task {
       closeFocused = true
+    }
+    .onChange(of: drive.motionAccess) { previous, access in
+      if previous == .notDetermined, access != .notDetermined, access != nil {
+        motionRowFocused = true
+      }
     }
   }
 

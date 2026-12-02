@@ -95,6 +95,9 @@ final class DriveSessionController {
   /// prompt only while access is undecided, and only to an app in front.
   private enum MotionAccessRequest {
     case notAsked
+    /// A Start shortcut is bringing the app to the front to start the Live Activity, so the
+    /// activation that causes doesn't ask. Back to `notAsked` once the shortcut is done.
+    case held
     /// The prompt may be showing. The task ends once iOS has an answer.
     case asking(Task<Void, Never>)
     /// Asked in this process, whatever the answer. Opening the app doesn't ask again, but the
@@ -345,15 +348,21 @@ final class DriveSessionController {
   }
 
   /// Asks for location once while permission is undecided, so the inactive and active phases
-  /// that the prompt itself causes don't ask again. Once location is decided, asks for Motion &
-  /// Fitness the same way, so the two prompts come one after the other.
+  /// that the prompt itself causes don't ask again. Once location is allowed, asks for Motion &
+  /// Fitness once in the same way, so on first launch the two prompts come one after the other.
+  /// Motion waits while location is refused, which leaves it no use, and while a drive runs, so
+  /// the prompt doesn't come up in the car.
   func requestPhoneAuthorization(isForeground: Bool) {
     guard isForeground else { return }
     refreshSetupStatus()
-    if setupStatus == .permissionRequired {
+    switch setupStatus {
+    case .permissionRequired:
       if !requestedPermission { askForLocationPermission() }
-    } else if case .notAsked = motionAccessRequest {
+    case .ready, .preciseLocationRequired:
+      guard case .notAsked = motionAccessRequest, current == nil else { return }
       askForMotionAccess()
+    case .denied, .restricted, .servicesDisabled, .unavailable:
+      break
     }
   }
 
@@ -383,6 +392,16 @@ final class DriveSessionController {
         self.refreshMotionAccess()
         if let session = self.current { self.refreshMotion(for: session) }
       })
+  }
+
+  /// Keeps the activations a Start shortcut causes from asking for Motion & Fitness, whose prompt
+  /// could keep the Live Activity from starting, until `held` is false again.
+  func holdMotionAccessRequest(_ held: Bool) {
+    switch (held, motionAccessRequest) {
+    case (true, .notAsked): motionAccessRequest = .held
+    case (false, .held): motionAccessRequest = .notAsked
+    default: break
+    }
   }
 
   /// Waits for an answer to the Motion & Fitness prompt, if it may be showing.
@@ -605,14 +624,7 @@ final class DriveSessionController {
 
   private func observeAuthorization() {
     sensor.receive = { [weak self] event in
-      guard let self, case .authorizationChanged = event else { return }
-      let asked = self.requestedPermission
-      self.refreshSetupStatus()
-      // The answer to the location prompt, which shows only to an app in front, so Motion &
-      // Fitness can be asked for next.
-      if asked, !self.requestedPermission, case .notAsked = self.motionAccessRequest {
-        self.askForMotionAccess()
-      }
+      if case .authorizationChanged = event { self?.refreshSetupStatus() }
     }
   }
 

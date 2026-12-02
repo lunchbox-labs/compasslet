@@ -33,8 +33,10 @@ opening Compasslet on CarPlay, and confirm that it runs past the Wait Time while
 driving and ends that long after parking. Play something through the car, pause it,
 and check whether the Live Activity survives a standstill and a crawl under 10 mph
 that each last longer than the Auto-Stop time. On a fresh install, confirm that the
-Motion & Fitness prompt shows right after the location prompt is answered, and on an
-update with location already decided, on first opening; then, with access allowed, confirm
+Motion & Fitness prompt shows right after the location prompt is allowed, and on an
+update with location already allowed, on first opening; that a Start shortcut bringing
+Compasslet to the front doesn't show it; and that after closing it by leaving the app,
+Enable Motion & Fitness in Settings still asks. Then, with access allowed, confirm
 that the Live Activity survives a stop of a few
 minutes after audio stops, that it ends about a minute after walking away from the
 parked car and not while walking to the car, and note how long iOS takes to report
