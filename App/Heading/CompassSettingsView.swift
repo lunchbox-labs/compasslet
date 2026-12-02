@@ -27,6 +27,8 @@ struct CompassSettingsView: View {
           if drive.setupStatus == .permissionRequired {
             Button("Enable Location") { drive.askForLocationPermission() }
               .foregroundStyle(.tint)
+          } else if drive.setupStatus.canOpenSettings, drive.motionAccess != .denied {
+            settingsLink
           }
           // A phone that doesn't report motion activity, as the simulator doesn't, has no row.
           if let motion = drive.motionAccess {
@@ -39,12 +41,9 @@ struct CompassSettingsView: View {
                 .foregroundStyle(.tint)
             }
           }
-          // One link after both, since the Settings app shows both on Compasslet's page.
-          if drive.setupStatus.canOpenSettings || drive.motionAccess == .denied,
-            let url = URL(string: UIApplication.openSettingsURLString)
-          {
-            Link("Open Settings", destination: url).foregroundStyle(.tint)
-          }
+          // One link, since the Settings app shows both on Compasslet's page: after the
+          // motion rows when motion needs it, and otherwise after the location rows.
+          if drive.motionAccess == .denied { settingsLink }
         }
         Section {
           Button("Show Welcome Tour", action: showTour)
@@ -118,6 +117,12 @@ struct CompassSettingsView: View {
     }
     .task {
       closeFocused = true
+    }
+  }
+
+  @ViewBuilder private var settingsLink: some View {
+    if let url = URL(string: UIApplication.openSettingsURLString) {
+      Link("Open Settings", destination: url).foregroundStyle(.tint)
     }
   }
 
@@ -222,11 +227,11 @@ extension MotionAuthorization {
   var settingsDetail: String {
     switch self {
     case .authorized:
-      "Motion activity helps tell when you’re driving, so Auto-Stop can better judge when to end the Live Activity. It isn’t saved."
+      "Motion activity helps tell when you’re driving, so Compasslet can better judge when to end the Live Activity. It isn’t saved."
     case .notDetermined: "Motion & Fitness permission has not been granted yet."
     // It can also be off for the whole iPhone, so this doesn't say where.
     case .denied:
-      "Allow Motion & Fitness so Auto-Stop can better judge when to end the Live Activity."
+      "Allow Motion & Fitness so Compasslet can better judge when to end the Live Activity."
     case .restricted:
       "Motion & Fitness access is restricted by this device’s settings or management."
     }
