@@ -69,7 +69,7 @@ struct LiveActivitySettingsView: View {
 
   private var autoStopInfo: some View {
     Text(
-      "The time starts once CarPlay disconnects and you stop or slow to a crawl, and starts over whenever you drive again. Choose a longer time if the Live Activity ends in heavy traffic or at long stops."
+      "The time starts once CarPlay disconnects and you stop or slow to a crawl, and starts over whenever you drive again. Choose a longer time if the Live Activity ends in heavy traffic or at long stops. With Motion & Fitness access, it ends about a minute after you walk away from the car, unless you choose Never."
     )
     // The popover is declared in the section header, so it would take the header's style.
     .font(.body)
