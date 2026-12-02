@@ -24,22 +24,17 @@ struct CompassSettingsView: View {
           NavigationLink("Live Activity") { LiveActivitySettingsView() }
         }
         // Each permission is one row, explained in its footer as the other settings are. The
-        // row's value is its status, or the action that changes it.
+        // row shows its status, or is itself the button for the action that changes it.
         Section {
-          LabeledContent("Location") {
-            if let value = drive.setupStatus.permissionValue {
-              Text(value).foregroundStyle(.primary)
-            } else if drive.setupStatus == .permissionRequired {
-              actionButton("Allow", hint: "Asks for location access.") {
-                drive.askForLocationPermission()
-              }
-            } else if drive.setupStatus.canOpenSettings {
-              openSettingsButton(hint: drive.setupStatus.openSettingsHint)
+          if let value = drive.setupStatus.permissionValue {
+            statusRow("Location", value: value)
+          } else if drive.setupStatus == .permissionRequired {
+            actionRow("Location", action: "Allow", hint: "Asks for location access.") {
+              drive.askForLocationPermission()
             }
+          } else if drive.setupStatus.canOpenSettings {
+            openSettingsRow("Location", hint: drive.setupStatus.openSettingsHint)
           }
-          // One element named from what it shows, as "Location, Allow", so two Allow or Open
-          // Settings buttons are told apart.
-          .accessibilityElement(children: .combine)
         } header: {
           Text("Permissions")
         } footer: {
@@ -48,19 +43,19 @@ struct CompassSettingsView: View {
         // A phone that doesn't report motion activity, as the simulator doesn't, has no row.
         if let motion = drive.motionAccess {
           Section {
-            LabeledContent("Motion & Fitness") {
+            Group {
               if let value = motion.permissionValue {
-                Text(value).foregroundStyle(.primary)
+                statusRow("Motion & Fitness", value: value)
               } else if motion == .notDetermined {
-                actionButton("Allow", hint: "Asks for Motion & Fitness access.") {
-                  drive.askForMotionAccess()
-                }
+                actionRow(
+                  "Motion & Fitness", action: "Allow", hint: "Asks for Motion & Fitness access."
+                ) { drive.askForMotionAccess() }
               } else {
-                openSettingsButton(
+                openSettingsRow(
+                  "Motion & Fitness",
                   hint: "Opens Compasslet’s page in the Settings app to allow Motion & Fitness.")
               }
             }
-            .accessibilityElement(children: .combine)
             .accessibilityFocused($motionRowFocused)
           } footer: {
             Text(motion.settingsDetail)
@@ -146,20 +141,41 @@ struct CompassSettingsView: View {
     }
   }
 
-  /// A permission row's action, in place of its status, bordered so it reads as a button and
-  /// large so it is at least 44 points tall, since only the button and not its row takes a tap.
-  private func actionButton(
-    _ title: String, hint: String, action: @escaping () -> Void
-  ) -> some View {
-    Button(title, action: action)
-      .buttonStyle(.bordered)
-      .controlSize(.large)
-      .accessibilityHint(hint)
+  /// A permission row that shows its status, read by VoiceOver as one element, such as
+  /// "Location, Allowed".
+  private func statusRow(_ title: String, value: String) -> some View {
+    LabeledContent(title) {
+      Text(value).foregroundStyle(.primary)
+    }
+    .accessibilityElement(children: .combine)
   }
 
-  @ViewBuilder private func openSettingsButton(hint: String) -> some View {
+  /// A permission row that is itself the button for its action, so the whole row takes a tap and
+  /// it stays the height of the other rows. The action reads as a tinted pill in place of the
+  /// status, drawn past the text's height so it doesn't make the row taller. VoiceOver reads the
+  /// row as one button named from what it shows, such as "Location, Allow".
+  private func actionRow(
+    _ title: String, action: String, hint: String, perform: @escaping () -> Void
+  ) -> some View {
+    Button(action: perform) {
+      LabeledContent {
+        Text(action)
+          .foregroundStyle(.tint)
+          .padding(.horizontal, 12)
+          .background {
+            Capsule().fill(.tint.opacity(0.18)).padding(.vertical, -6)
+          }
+      } label: {
+        Text(title).foregroundStyle(Color.primary)
+      }
+      .contentShape(Rectangle())
+    }
+    .accessibilityHint(hint)
+  }
+
+  @ViewBuilder private func openSettingsRow(_ title: String, hint: String) -> some View {
     if let url = URL(string: UIApplication.openSettingsURLString) {
-      actionButton("Open Settings", hint: hint) { openURL(url) }
+      actionRow(title, action: "Open Settings", hint: hint) { openURL(url) }
     }
   }
 
