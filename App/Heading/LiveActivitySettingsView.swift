@@ -92,8 +92,13 @@ struct LiveActivitySettingsView: View {
     Text(
       "The time starts once CarPlay disconnects and you stop or slow to a crawl, and starts over whenever you drive again. Choose a longer time if the Live Activity ends in heavy traffic or at long stops."
     )
+    // The popover is declared in the section header, so it would take the header's style.
+    .font(.body)
+    .foregroundStyle(.primary)
     .fixedSize(horizontal: false, vertical: true)
-    .padding()
+    // Clear of the popover's rounded corners.
+    .padding(.horizontal, 24)
+    .padding(.vertical, 20)
   }
 
   private var motionDetection: some View {
