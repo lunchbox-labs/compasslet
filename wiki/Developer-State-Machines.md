@@ -16,8 +16,8 @@ Open failure states are listed here and under their machine, each tracked as an 
   keeps such a drive, so it ends only once it has stood still, or moved slower than driving
   speed, for its whole wait. Once something has played through the car and stopped, the drive
   counts the car as gone, and that wait is the auto-stop delay, a minute by default. With
-  Motion & Fitness access ([motion detection](#motion-detection)), a vehicle that motion activity shows gets at least
-  five minutes for a stop. See [Car presence](#car-presence-and-the-absence-limit).
+  Motion & Fitness access ([motion detection](#motion-detection)), a vehicle that motion
+  activity shows gets at least five minutes for a stop. See [Car presence](#car-presence-and-the-absence-limit).
 
 These are fixed:
 
@@ -301,7 +301,7 @@ run while a drive does, both in process, so they only advance while the process 
 
 ## Car presence and the absence limit
 
-[Motion detection](#motion-detection), when the user has turned it on, changes how long an
+With Motion & Fitness access, [motion detection](#motion-detection) changes how long an
 absence lasts, as that section describes; what follows is the absence without it.
 
 Two signals show the car: Compasslet's CarPlay scene (`isCarPlayConnected`) and the iPhone

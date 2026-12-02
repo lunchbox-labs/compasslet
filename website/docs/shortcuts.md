@@ -78,14 +78,14 @@ it needs to.
   5 minutes with Motion & Fitness access.
 - If something played through the car and then stopped, Compasslet may count CarPlay as
   disconnected, and the Auto-Stop time, a minute unless you change it, applies in place of the
-  Wait Time. If the Live Activity ends at long stops, allow Motion & Fitness access, which
-  keeps it running for at least 5 minutes at a stop while you're in a vehicle, or choose a
-  longer Auto-Stop time in Compasslet's Settings › Live Activity.
+  Wait Time. If the Live Activity ends at long stops, allow Motion & Fitness access in
+  Compasslet's Settings › Permissions, which keeps it running for at least 5 minutes at a stop
+  while you're in a vehicle, or choose a longer Auto-Stop time in Settings › Live Activity.
 - Add the End Compass shortcut to end the Live Activity as soon as CarPlay disconnects.
   Without it, the Live Activity ends once the Auto-Stop time has passed after CarPlay
   disconnects, and stays on through brief disconnects. If Compasslet never found CarPlay, it
-  ends once the Wait Time has passed after you stop driving, or about a minute after you walk
-  away from the car with Motion & Fitness access.
+  ends once the Wait Time has passed after you stop driving, or, with Motion & Fitness access,
+  about a minute after you walk away from the car.
   Travelling on by train or bus keeps it running.
 
 If the shortcuts don't help, use the [support form](support.md#get-help).
