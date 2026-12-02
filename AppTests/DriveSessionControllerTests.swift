@@ -2922,18 +2922,26 @@ struct MotionDetectionTests {
 /// asked follows `waitForMotionAccessRequest()` or `settle()`, since asking runs in a task.
 @Suite @MainActor
 struct MotionAccessRequestTests {
+  /// Whether the audio route shows the car when the drive reads it.
+  @MainActor final class Car {
+    var audio = false
+  }
+
   let sensor: TestTravelSensor
   let motion: TestMotionSensor
+  let car: Car
   let controller: DriveSessionController
 
   init() {
     let sensor = TestTravelSensor(authorization: .notDetermined)
     let motion = TestMotionSensor(authorization: .notDetermined)
+    let car = Car()
     self.sensor = sensor
     self.motion = motion
+    self.car = car
     controller = DriveSessionController(
       sensor: sensor, activity: TestActivityPresenter(), clock: TestDriveClock(),
-      motionSensor: motion)
+      carAudioRoute: { car.audio }, motionSensor: motion)
   }
 
   /// Lets any task that asks for motion run as far as it can.
@@ -3098,6 +3106,15 @@ struct MotionAccessRequestTests {
     controller.askForMotionAccess()
     await settle()
     #expect(motion.requests == 2)
+    // The first request's late answer leaves the second asking, so Settings doesn't ask a third
+    // time while its prompt may show.
+    motion.answer = .notDetermined
+    motion.answerOldestPrompt()
+    await settle()
+    controller.askForMotionAccess()
+    await settle()
+    #expect(motion.requests == 2)
+    motion.answer = .authorized
     motion.answerPrompt()
     await controller.waitForMotionAccessRequest()
     #expect(controller.motionAccess == .authorized)
@@ -3144,12 +3161,13 @@ struct MotionAccessRequestTests {
   }
 
   /// Opening the app while CarPlay or car audio shows, with no drive, doesn't ask either, and the
-  /// first opening after the car goes does.
+  /// first opening after the car goes does. Car audio is read from the route itself, since its
+  /// notification can be missed while the app is suspended.
   @Test(arguments: [false, true])
   func motionIsNotAskedForWhileTheCarShows(byAudio: Bool) async {
     sensor.authorization = .authorized
     if byAudio {
-      controller.carAudioChanged(connected: true)
+      car.audio = true
     } else {
       controller.carPlayConnected()
     }
@@ -3157,7 +3175,7 @@ struct MotionAccessRequestTests {
     await controller.waitForMotionAccessRequest()
     #expect(motion.requests == 0)
     if byAudio {
-      controller.carAudioChanged(connected: false)
+      car.audio = false
     } else {
       controller.carPlayDisconnected()
     }

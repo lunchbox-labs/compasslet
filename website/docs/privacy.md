@@ -39,7 +39,8 @@ Privacy & Security › Location Services.
 
 ## Motion Activity
 
-Compasslet asks for Motion & Fitness access when you open it, once you've allowed location.
+Compasslet asks for Motion & Fitness access when you open it, once you've allowed location,
+while CarPlay isn't connected and the Live Activity isn't running.
 With that access, while the Live Activity runs, Compasslet reads your iPhone's motion activity,
 such as whether you are in a vehicle or walking, to decide when
 the Live Activity and its location use should end: they continue for at least 5 minutes at a
