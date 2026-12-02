@@ -151,26 +151,22 @@ struct CompassSettingsView: View {
   }
 
   /// A permission row that is itself the button for its action, so the whole row takes a tap and
-  /// it stays the height of the other rows. The action reads as a tinted pill in place of the
-  /// status, drawn past the text's height so it doesn't make the row taller. VoiceOver reads the
-  /// row as one button named from what it shows, such as "Location, Allow".
+  /// it stays the height of the other rows, with the action as a pill in place of the status.
+  /// VoiceOver reads the row as one button named from what it shows, such as "Location, Allow",
+  /// and Voice Control answers to the action or the permission.
   private func actionRow(
     _ title: String, action: String, hint: String, perform: @escaping () -> Void
   ) -> some View {
     Button(action: perform) {
       LabeledContent {
-        Text(action)
-          .foregroundStyle(.tint)
-          .padding(.horizontal, 12)
-          .background {
-            Capsule().fill(.tint.opacity(0.18)).padding(.vertical, -6)
-          }
+        PermissionActionPill(title: action)
       } label: {
         Text(title).foregroundStyle(Color.primary)
       }
       .contentShape(Rectangle())
     }
     .accessibilityHint(hint)
+    .accessibilityInputLabels([Text(action), Text(title)])
   }
 
   @ViewBuilder private func openSettingsRow(_ title: String, hint: String) -> some View {
@@ -183,6 +179,41 @@ struct CompassSettingsView: View {
   private func copyCommit(_ testBuild: TestBuildIdentity) {
     UIPasteboard.general.string = testBuild.commit
     AccessibilityNotification.Announcement("Commit copied").post()
+  }
+}
+
+/// A permission row's action in place of its status: tinted text on a faint pill. The pill is
+/// drawn past the text's height so the row stays the height of the other rows. Increase Contrast
+/// and Differentiate Without Color outline it too, since the faint fill barely shows against the
+/// row. At the accessibility sizes, where the row stacks and the text can wrap, it is a rounded
+/// rectangle around the text instead, so wrapped text stays inside its shape.
+private struct PermissionActionPill: View {
+  let title: String
+  // Grow with the text so the pill keeps its proportions at large sizes.
+  @ScaledMetric(relativeTo: .body) private var horizontalInset = 12
+  @ScaledMetric(relativeTo: .body) private var verticalInset = 6
+  @Environment(\.colorSchemeContrast) private var contrast
+  @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+  var body: some View {
+    let text = Text(title).foregroundStyle(.tint).padding(.horizontal, horizontalInset)
+    if dynamicTypeSize.isAccessibilitySize {
+      text
+        .padding(.vertical, verticalInset)
+        .background { decoration(RoundedRectangle(cornerRadius: 12, style: .continuous)) }
+    } else {
+      text.background { decoration(Capsule()).padding(.vertical, -verticalInset) }
+    }
+  }
+
+  private func decoration(_ shape: some Shape) -> some View {
+    ZStack {
+      shape.fill(.tint.opacity(0.18))
+      if contrast == .increased || differentiateWithoutColor {
+        shape.stroke(.tint, lineWidth: 1)
+      }
+    }
   }
 }
 
