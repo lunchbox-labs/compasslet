@@ -84,8 +84,7 @@ it needs to.
 - Add the End Compass shortcut to end the Live Activity as soon as CarPlay disconnects.
   Without it, the Live Activity ends once the Auto-Stop time has passed after CarPlay
   disconnects, and stays on through brief disconnects. If Compasslet never found CarPlay, it
-  ends once the Wait Time has passed after you stop driving, or, with Motion & Fitness access,
-  about a minute after you walk away from the car.
+  ends once the Wait Time has passed after you stop driving.
   Travelling on by train or bus keeps it running.
 
 If the shortcuts don't help, use the [support form](support.md#get-help).

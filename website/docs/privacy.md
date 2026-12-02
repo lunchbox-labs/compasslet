@@ -44,8 +44,8 @@ while CarPlay isn't connected and the Live Activity isn't running.
 With that access, while the Live Activity runs, Compasslet reads your iPhone's motion activity,
 such as whether you are in a vehicle or walking, to decide when
 the Live Activity and its location use should end: they continue for at least 5 minutes at a
-stop while you are in a vehicle, and through slow traffic that moves faster than a walk, and
-they end about a minute after you walk away from the vehicle. Motion activity is used only on
+stop while you are in a vehicle, and through slow traffic that moves faster than a walk. Once you
+walk away from the vehicle, they end after the time you chose, as without motion activity. Motion activity is used only on
 your device as it arrives, and it is not saved. Apart from one check each time Compasslet asks
 for access, which is how iOS shows its prompt, it is not read while the Live Activity isn't
 running. You can change or turn off Motion & Fitness access at any time in the Settings app

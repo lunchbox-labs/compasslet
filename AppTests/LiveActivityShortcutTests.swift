@@ -175,12 +175,21 @@ struct LiveActivityShortcutTests {
     #expect(await start(none) == .started)
   }
 
-  /// Motion activity can end a drive sooner or later than its wait, so the shortcut doesn't state
-  /// the wait of a drive that reads it.
-  @Test func startDoesNotStateTheWaitOfADriveThatReadsMotion() async {
-    let reading = FakeDrive()
-    reading.readsMotion = true
-    #expect(await start(reading) == .startedWithoutCarPlayReadingMotion)
+  /// Motion activity keeps a stop in a vehicle going for at least five minutes, so for a drive
+  /// that reads it the shortcut doesn't state a one-minute wait. A longer wait covers the stop and
+  /// is stated, since motion never ends a drive sooner than its wait.
+  @Test func startStatesOnlyAWaitThatMotionCantLengthen() async {
+    let oneMinute = FakeDrive()
+    oneMinute.readsMotion = true
+    oneMinute.carWaitDelay = 60
+    #expect(await start(oneMinute) == .startedWithoutCarPlayReadingMotion)
+    let fiveMinutes = FakeDrive()
+    fiveMinutes.readsMotion = true
+    fiveMinutes.carWaitDelay = 5 * 60
+    #expect(await start(fiveMinutes) == .startedWithoutCarPlay(5 * 60))
+    let fifteenMinutes = FakeDrive()
+    fifteenMinutes.readsMotion = true
+    #expect(await start(fifteenMinutes) == .startedWithoutCarPlay(shortcutWait))
     let withTheCar = FakeDrive()
     withTheCar.readsMotion = true
     withTheCar.isAwaitingTheCar = false

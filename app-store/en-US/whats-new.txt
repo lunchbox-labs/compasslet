@@ -7,7 +7,7 @@ Start Live Activity in Shortcuts now has a Wait Time option. Choose how long the
 
 The Live Activity now keeps running while you drive, even when Compasslet can't tell that CarPlay is connected, as when a shortcut starts it and nothing is playing through the car. The Wait Time and Auto-Stop time start once you stop or slow to a crawl.
 
-Compasslet now asks for Motion & Fitness access once you've allowed location. With it, Compasslet can tell a stop at a light from walking away from the car, so the Live Activity keeps running through stops of a few minutes and ends about a minute after you leave. Settings › Permissions shows it with location.
+Compasslet now asks for Motion & Fitness access once you've allowed location. With it, Compasslet can tell a stop at a light from walking away from the car, so the Live Activity keeps running through stops of a few minutes, and still ends after your Auto-Stop time once you leave. Settings › Permissions shows it with location.
 
 Settings now links to the Live Activity Shortcuts guide, which helps if the Live Activity doesn't start on its own when you connect to CarPlay.
 
