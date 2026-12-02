@@ -19,7 +19,7 @@ struct CompassSettingsView: View {
         Section("CarPlay") {
           NavigationLink("Live Activity") { LiveActivitySettingsView() }
         }
-        Section("Location") {
+        Section("Permissions") {
           LabeledContent("Location Enabled") {
             Text(drive.setupStatus.locationEnabledValue).foregroundStyle(.primary)
           }
@@ -27,7 +27,20 @@ struct CompassSettingsView: View {
           if drive.setupStatus == .permissionRequired {
             Button("Enable Location") { drive.askForLocationPermission() }
               .foregroundStyle(.tint)
-          } else if drive.setupStatus.canOpenSettings,
+          }
+          // A phone that doesn't report motion activity, as the simulator doesn't, has no row.
+          if let motion = drive.motionAccess {
+            LabeledContent("Motion & Fitness Enabled") {
+              Text(motion.enabledValue).foregroundStyle(.primary)
+            }
+            Text(motion.settingsDetail).foregroundStyle(.primary)
+            if motion == .notDetermined {
+              Button("Enable Motion & Fitness") { drive.askForMotionAccess() }
+                .foregroundStyle(.tint)
+            }
+          }
+          // One link after both, since the Settings app shows both on Compasslet's page.
+          if drive.setupStatus.canOpenSettings || drive.motionAccess == .denied,
             let url = URL(string: UIApplication.openSettingsURLString)
           {
             Link("Open Settings", destination: url).foregroundStyle(.tint)
@@ -197,5 +210,25 @@ struct PhoneLocationReadout: View {
     formatter.unitStyle = spoken ? .long : .medium
     formatter.numberFormatter.maximumFractionDigits = 0
     return formatter.string(from: value)
+  }
+}
+
+/// The phone's copy for Motion & Fitness access in Settings.
+extension MotionAuthorization {
+  /// The value beside "Motion & Fitness Enabled".
+  var enabledValue: String { self == .authorized ? "Yes" : "No" }
+
+  /// What Settings says about Motion & Fitness.
+  var settingsDetail: String {
+    switch self {
+    case .authorized:
+      "Motion activity helps tell when you’re driving, so Auto-Stop can better judge when to end the Live Activity. It isn’t saved."
+    case .notDetermined: "Motion & Fitness permission has not been granted yet."
+    // It can also be off for the whole iPhone, so this doesn't say where.
+    case .denied:
+      "Allow Motion & Fitness so Auto-Stop can better judge when to end the Live Activity."
+    case .restricted:
+      "Motion & Fitness access is restricted by this device’s settings or management."
+    }
   }
 }

@@ -2395,7 +2395,6 @@ struct CarWaitTests {
 @Suite @MainActor
 struct MotionDetectionTests {
   @MainActor final class Choices {
-    var motionDetection = true
     var autoStop = LiveActivityAutoStop.oneMinute
     var carAudio = false
   }
@@ -2426,8 +2425,7 @@ struct MotionDetectionTests {
     self.choices = choices
     controller = DriveSessionController(
       sensor: sensor, activity: activity, clock: clock, carAudioRoute: { choices.carAudio },
-      autoStop: { choices.autoStop }, motionSensor: motion,
-      motionDetection: { choices.motionDetection })
+      autoStop: { choices.autoStop }, motionSensor: motion)
   }
 
   private func reading(speed: Double = 10, age: TimeInterval = 0) -> TravelSensorEvent {
@@ -2465,14 +2463,13 @@ struct MotionDetectionTests {
     await controller.waitForPendingOperations()
   }
 
-  /// Motion is read only with the choice on, access granted, a phone that reports it and a Live
-  /// Activity that runs, and the drive's end stops it.
-  @Test(arguments: 0..<4)
-  func motionIsReadOnlyWhenChosenAllowedAndAvailable(withheld: Int) async {
+  /// Motion is read only with access granted, a phone that reports it and a Live Activity that
+  /// runs, and the drive's end stops it.
+  @Test(arguments: 0..<3)
+  func motionIsReadOnlyWhenAllowedAndAvailable(withheld: Int) async {
     switch withheld {
-    case 1: choices.motionDetection = false
-    case 2: motion.authorization = .denied
-    case 3: motion.isAvailable = false
+    case 1: motion.authorization = .denied
+    case 2: motion.isAvailable = false
     default: break
     }
     await controller.startLiveActivity(carWait: shortcutWait)
@@ -2790,31 +2787,42 @@ struct MotionDetectionTests {
     await expectEnd(justAfter: clock.now + onFootLimit)
   }
 
-  /// Turning the choice off, or losing access, during a drive stops reading motion at the next
-  /// beat, and the drive goes back to its own time from when the car left.
-  @Test(arguments: [false, true])
-  func motionWithdrawnDuringADriveFallsBackOnTheTimers(accessLost: Bool) async {
+  /// Losing access during a drive, where the process survives it, stops reading motion at the
+  /// next beat, and the drive goes back to its own time from when the car left.
+  @Test func motionWithdrawnDuringADriveFallsBackOnTheTimers() async {
     let left = await startThenLoseCarAudio()
     motion.send(stoppedAtALight)
     let showed = clock.now
     clock.run(until: showed + 30)
-    if accessLost { motion.authorization = .denied } else { choices.motionDetection = false }
+    motion.authorization = .denied
     clock.run(until: showed + 32)
     #expect(!motion.isRunning)
     #expect(motion.receive == nil)
     await expectEnd(justAfter: left + minute)
   }
 
-  /// Turning the choice on during a drive starts reading motion at the next beat.
-  @Test func motionChosenDuringADriveIsReadFromTheNextBeat() async {
-    choices.motionDetection = false
+  /// Access granted in the Settings app during a drive starts reading motion at the next beat.
+  @Test func motionAllowedDuringADriveIsReadFromTheNextBeat() async {
+    motion.authorization = .denied
     let left = await startThenLoseCarAudio()
     clock.run(until: left + 30)
-    choices.motionDetection = true
+    motion.authorization = .authorized
     clock.run(until: left + 32)
     #expect(motion.isRunning)
     motion.send(stoppedAtALight)
     await expectEnd(justAfter: left + 32 + stopAllowance)
+  }
+
+  /// Access granted from Compasslet's Settings during a drive starts reading motion as soon as
+  /// the prompt is answered, without waiting for a beat.
+  @Test func motionAllowedFromSettingsDuringADriveIsReadAtOnce() async {
+    motion.authorization = .notDetermined
+    await controller.startLiveActivity(carWait: shortcutWait)
+    #expect(!motion.isRunning)
+    controller.askForMotionAccess()
+    await controller.waitForMotionAccessRequest()
+    #expect(motion.isRunning)
+    #expect(controller.motionAccess == .authorized)
   }
 
   /// A dismissed Live Activity shows no travel, so motion isn't read until it starts again.
@@ -2872,7 +2880,7 @@ struct MotionDetectionTests {
   /// The Start shortcut states the wait of a drive only when motion can't change when it ends.
   @Test(arguments: [false, true])
   func theStartShortcutStatesTheWaitOnlyWithoutMotion(readsMotion: Bool) async {
-    choices.motionDetection = readsMotion
+    if !readsMotion { motion.authorization = .denied }
     let controller = controller
     let shortcut = Task {
       await LiveActivityShortcut.start(
@@ -2904,5 +2912,152 @@ struct MotionDetectionTests {
     receive?(driving)
     motion.send(walking)
     await expectEnd(justAfter: start + 60)
+  }
+}
+
+/// Motion & Fitness is a permission, asked for on opening the app as location is: once location
+/// is decided, so the two prompts come one after the other, and again from Settings.
+@Suite @MainActor
+struct MotionAccessRequestTests {
+  let sensor: TestTravelSensor
+  let motion: TestMotionSensor
+  let controller: DriveSessionController
+
+  init() {
+    let sensor = TestTravelSensor(authorization: .notDetermined)
+    let motion = TestMotionSensor(authorization: .notDetermined)
+    self.sensor = sensor
+    self.motion = motion
+    controller = DriveSessionController(
+      sensor: sensor, activity: TestActivityPresenter(), clock: TestDriveClock(),
+      motionSensor: motion)
+  }
+
+  /// Lets the task that asks for motion reach the held prompt.
+  private func waitForTheMotionPrompt() async {
+    for _ in 0..<1000 where !motion.isPromptShowing { await Task.yield() }
+    #expect(motion.isPromptShowing)
+  }
+
+  /// Location's answer arriving, as iOS reports it.
+  private func answerLocation(_ authorization: TravelAuthorization) {
+    sensor.authorization = authorization
+    sensor.receive?(.authorizationChanged)
+  }
+
+  /// On first launch location is asked for first, and Motion & Fitness once location has an
+  /// answer, whatever it is.
+  @Test(arguments: [TravelAuthorization.authorized, .denied])
+  func motionIsAskedForOnceLocationIsAnswered(location: TravelAuthorization) async {
+    #expect(controller.motionAccess == .notDetermined)
+    await controller.phoneBecameActive()
+    #expect(sensor.requests == 1)
+    #expect(motion.requests == 0)
+    answerLocation(location)
+    await controller.waitForMotionAccessRequest()
+    #expect(motion.requests == 1)
+    #expect(controller.motionAccess == .authorized)
+    // The prompts made the app inactive, and its return asks for neither again.
+    await controller.phoneBecameActive()
+    await controller.waitForMotionAccessRequest()
+    #expect(sensor.requests == 1)
+    #expect(motion.requests == 1)
+  }
+
+  /// The app becoming active again after the location prompt, before iOS reports the answer,
+  /// asks for motion as the answer would, and the answer arriving then doesn't ask again.
+  @Test func activationAfterTheLocationAnswerAsksForMotionOnce() async {
+    motion.holdsPrompt = true
+    await controller.phoneBecameActive()
+    sensor.authorization = .authorized
+    await controller.phoneBecameActive()
+    await waitForTheMotionPrompt()
+    #expect(motion.requests == 1)
+    sensor.receive?(.authorizationChanged)
+    #expect(motion.requests == 1)
+    motion.answerPrompt()
+    await controller.waitForMotionAccessRequest()
+    #expect(controller.motionAccess == .authorized)
+  }
+
+  /// A location prompt that closed without an answer, as when the app left the foreground, leaves
+  /// location undecided, and motion waits for it.
+  @Test func motionWaitsForAnUnansweredLocationPrompt() async {
+    await controller.phoneBecameActive()
+    await controller.phoneBecameActive()
+    await controller.waitForMotionAccessRequest()
+    #expect(sensor.requests == 1)
+    #expect(motion.requests == 0)
+    #expect(controller.motionAccess == .notDetermined)
+  }
+
+  /// With location already decided, as for someone updating the app, opening it asks for motion
+  /// once. A prompt that closes without an answer isn't asked again on return, but Settings asks.
+  @Test func openingTheAppAsksOnceAndSettingsAsksAgain() async {
+    sensor.authorization = .authorized
+    motion.answer = .notDetermined
+    await controller.phoneBecameActive()
+    await controller.waitForMotionAccessRequest()
+    #expect(sensor.requests == 0)
+    #expect(motion.requests == 1)
+    await controller.phoneBecameActive()
+    await controller.waitForMotionAccessRequest()
+    #expect(motion.requests == 1)
+    motion.answer = .denied
+    controller.askForMotionAccess()
+    await controller.waitForMotionAccessRequest()
+    #expect(motion.requests == 2)
+    #expect(controller.motionAccess == .denied)
+    // Decided access isn't asked for; the Settings app changes it.
+    controller.askForMotionAccess()
+    #expect(motion.requests == 2)
+  }
+
+  /// Asking from Settings while the prompt may still be showing doesn't ask twice.
+  @Test func settingsDoesNotAskAgainWhileThePromptShows() async {
+    sensor.authorization = .authorized
+    motion.holdsPrompt = true
+    await controller.phoneBecameActive()
+    await waitForTheMotionPrompt()
+    controller.askForMotionAccess()
+    await controller.phoneBecameActive()
+    #expect(motion.requests == 1)
+    motion.answerPrompt()
+    await controller.waitForMotionAccessRequest()
+    #expect(controller.motionAccess == .authorized)
+  }
+
+  /// Nothing is asked for in the background or during the welcome tour, and both are asked for
+  /// once the tour ends in the foreground.
+  @Test func nothingIsAskedForUntilTheAppIsInFrontWithoutTheTour() async {
+    await controller.phoneBecameActive(requestingPermission: false)
+    controller.requestPhoneAuthorization(isForeground: false)
+    #expect(sensor.requests == 0)
+    sensor.authorization = .authorized
+    controller.requestPhoneAuthorization(isForeground: false)
+    await controller.waitForMotionAccessRequest()
+    #expect(motion.requests == 0)
+    controller.requestPhoneAuthorization(isForeground: true)
+    await controller.waitForMotionAccessRequest()
+    #expect(motion.requests == 1)
+  }
+
+  /// Access changed in the Settings app is read again on return, and decided access, or a phone
+  /// that doesn't report motion, is never asked for.
+  @Test func decidedOrUnavailableAccessIsNeverAskedFor() async {
+    sensor.authorization = .authorized
+    motion.authorization = .denied
+    await controller.phoneBecameActive()
+    #expect(controller.motionAccess == .denied)
+    motion.authorization = .authorized
+    await controller.phoneBecameActive()
+    #expect(controller.motionAccess == .authorized)
+    motion.authorization = .notDetermined
+    motion.isAvailable = false
+    await controller.phoneBecameActive()
+    controller.askForMotionAccess()
+    await controller.waitForMotionAccessRequest()
+    #expect(controller.motionAccess == nil)
+    #expect(motion.requests == 0)
   }
 }
