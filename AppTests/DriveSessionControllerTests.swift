@@ -2409,6 +2409,7 @@ struct MotionDetectionTests {
   private let shortcutWait = DriveSessionController.shortcutCarWait
   private let minute = DriveSessionController.carPlayAbsenceLimit
   private let stopAllowance = DriveSessionController.vehicleStopAllowance
+  private let onFootGrace = DriveSessionController.onFootGrace
 
   private let driving = MotionActivityReading(automotive: true)
   private let stoppedAtALight = MotionActivityReading(stationary: true, automotive: true)
@@ -2676,24 +2677,24 @@ struct MotionDetectionTests {
     #expect(!motion.isRunning)
   }
 
-  /// Walking away during a stop that has outlasted Auto-Stop, as the allowance lets it, ends the
-  /// allowance, so the drive ends once Auto-Stop's time since the car left has passed, at once
-  /// here. With a longer Auto-Stop, walking leaves the rest of that time as it is.
-  @Test(arguments: [LiveActivityAutoStop.oneMinute, .fifteenMinutes])
-  func walkingDuringTheStopAllowanceFallsBackOnAutoStop(autoStop: LiveActivityAutoStop) async {
+  /// Walking away during a stop that has outlasted a one-minute Auto-Stop, as the allowance lets
+  /// it, gets a minute in which a vehicle showing again can correct a wrong reading, within the
+  /// allowance. A longer Auto-Stop leaves the rest of its time as it is, since walking never ends a
+  /// drive sooner than that.
+  @Test(arguments: [
+    (3.0, LiveActivityAutoStop.oneMinute, 4.0), (4.5, .oneMinute, 5.0),
+    (3.0, .fifteenMinutes, 15.0),
+  ])
+  func walkingDuringTheStopAllowanceGetsAMinuteOrAutoStop(
+    minutesStopped: Double, autoStop: LiveActivityAutoStop, minutesToTheEnd: Double
+  ) async {
     choices.autoStop = autoStop
     let left = await startThenLoseCarAudio()
     motion.send(stoppedAtALight)
-    clock.run(until: left + 3 * 60)
-    #expect(controller.isDriving)
+    clock.run(until: left + minutesStopped * 60)
     motion.send(walking)
-    if autoStop == .oneMinute {
-      clock.fireDue()
-      #expect(!controller.isDriving)
-      await controller.waitForPendingOperations()
-    } else {
-      await expectEnd(justAfter: left + 15 * 60)
-    }
+    #expect(controller.isDriving)
+    await expectEnd(justAfter: left + minutesToTheEnd * 60)
   }
 
   /// Walking that starts late in Auto-Stop's minute, after a disconnect the CarPlay scene saw,
@@ -2720,24 +2721,25 @@ struct MotionDetectionTests {
     activity: MotionActivityReading
   ) async {
     let start = clock.now
-    await controller.startLiveActivity(carWait: shortcutWait)
+    await controller.startLiveActivity(carWait: 60)
     motion.send(driving)
-    clock.run(until: start + 60)
+    clock.run(until: start + 30)
     motion.send(activity)
-    clock.run(until: start + 2 * 60 + 1)
+    // A sure reading of walking would have ended it a minute after leaving.
+    clock.run(until: start + 30 + onFootGrace + 1)
     #expect(controller.isDriving)
-    await expectEnd(justAfter: start + shortcutWait)
+    await expectEnd(justAfter: start + stopAllowance)
   }
 
   /// Walking to the car before any vehicle has shown isn't leaving it, as when wireless CarPlay
   /// connects on the way to the car.
   @Test func walkingBeforeAVehicleShowsLeavesTheWaitAsItIs() async {
     let start = clock.now
-    await controller.startLiveActivity(carWait: shortcutWait)
+    await controller.startLiveActivity(carWait: 60)
+    clock.run(until: start + 50)
+    // On foot, this would get a minute from now.
     motion.send(walking)
-    clock.run(until: start + 5 * 60)
-    motion.send(walking)
-    await expectEnd(justAfter: start + shortcutWait)
+    await expectEnd(justAfter: start + 60)
   }
 
   /// Getting back in, or a vehicle showing again after a wrong reading of walking, counts the
@@ -2755,22 +2757,19 @@ struct MotionDetectionTests {
     await expectEnd(justAfter: backIn + shortcutWait)
   }
 
-  /// Driving speed while motion says on foot shows that the reading of walking was wrong, or that
-  /// its owner got back in and drove on, so the drive is no longer on foot: a stop after it gets
-  /// the wait again, and walking takes a vehicle showing first.
-  @Test func drivingSpeedEndsBeingOnFoot() async {
-    await controller.startLiveActivity(carWait: shortcutWait)
+  /// A clock corrected backwards while on foot counts the minute from the clock's new time.
+  @Test func aClockSetBackWhileOnFootCountsTheMinuteFromThen() async {
+    let start = clock.now
+    await controller.startLiveActivity(carWait: 60)
     motion.send(driving)
-    clock.run(until: clock.now + 10 * 60)
+    clock.run(until: start + 2 * 60)
     motion.send(walking)
-    let walked = clock.now
-    clock.run(until: walked + 50)
-    readings()
-    let drove = clock.now
-    clock.run(until: drove + 2 * 60 + 1)
+    clock.now -= 10
+    let setBack = clock.now
+    sensor.receive?(reading(speed: 0))
+    clock.fireDue()
     #expect(controller.isDriving)
-    motion.send(walking)
-    await expectEnd(justAfter: drove + shortcutWait)
+    await expectEnd(justAfter: setBack + onFootGrace)
   }
 
   /// With Auto-Stop at Never nothing ends the drive for the car's absence, on foot or not.
@@ -2875,7 +2874,7 @@ struct MotionDetectionTests {
   /// The Start shortcut doesn't state a one-minute wait for a drive that reads motion, which keeps
   /// a stop in a vehicle going for longer.
   @Test(arguments: [false, true])
-  func theStartShortcutStatesTheWaitOnlyWithoutMotion(readsMotion: Bool) async {
+  func theStartShortcutGivesBothTimesForAOneMinuteWaitWithMotion(readsMotion: Bool) async {
     if !readsMotion { motion.authorization = .denied }
     let controller = controller
     let shortcut = Task {

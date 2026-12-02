@@ -190,6 +190,11 @@ struct LiveActivityShortcutTests {
     let fifteenMinutes = FakeDrive()
     fifteenMinutes.readsMotion = true
     #expect(await start(fifteenMinutes) == .startedWithoutCarPlay(shortcutWait))
+    // The dialog for a drive that reads motion names a minute, the one wait shorter than the stop
+    // allowance.
+    #expect(
+      ShortcutCarWait.allCases.filter { $0.delay < DriveSessionController.vehicleStopAllowance }
+        == [.oneMinute])
     let withTheCar = FakeDrive()
     withTheCar.readsMotion = true
     withTheCar.isAwaitingTheCar = false

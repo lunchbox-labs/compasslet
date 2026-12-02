@@ -522,16 +522,21 @@ show and the absence has a limit (`carAbsence(of:)`):
 - While `inVehicle(moving: true)`, any `usable` reading counts toward the run of readings that
   shows driving, not only one at driving speed, so slow traffic starts the absence again. Once
   the vehicle has stopped, a slow speed could be anything, so it takes driving speed again.
-- While `onFoot`, the vehicle and its allowance have gone, and the absence has its own limit,
-  as without motion. Walking away during a stop that has outlasted a short auto-stop delay, as
-  the allowance lets it, ends the drive at once; with a longer delay it leaves the rest of that
-  delay as it is.
+- While `onFoot`, the vehicle and its allowance have gone. The drive ends at the absence's own
+  limit, as without motion, or after `onFootGrace`, a minute, from when `onFoot` began or from
+  the latest sign of the car after that, if that is later. The minute lets a vehicle showing
+  again correct a wrong reading of walking, and it never runs past what the vehicle had: walking
+  late in the stop allowance, or late in a delay the scene's disconnect made certain, leaves that
+  end as it is. Walking away during a stop that has outlasted a short auto-stop delay so gets a
+  minute; with a longer delay, the rest of that delay applies.
 
 With auto-stop at Never the absence has no limit, and motion brings none. A vehicle that stays
 stopped gets the allowance once and then ends, so a phone left still in a parked car can't keep
 a drive beyond it. If motion readings stop coming while the vehicle counts as moving, slow
-readings still count as driving until the drive's eight hours pass. Core Motion reports a train
-or a bus as a vehicle too.
+readings still count as driving until the drive's eight hours pass. `countCarAbsenceWithinTheClock`
+moves an `onFoot` start that is ahead of the clock to the clock's time. Readings that show
+driving end `onFoot`; that changes no end, since driving counts the absence from then and every
+wait is at least the grace. Core Motion reports a train or a bus as a vehicle too.
 
 iOS may end the app's process when Motion & Fitness access changes in the Settings app, as it
 does for other privacy settings. The drive is then lost with its process like any other
@@ -546,12 +551,12 @@ allowance after car audio stops, with a
 longer auto-stop, during a short wait, after the scene has gone or the car was driven on, and
 not for a car the scene showed leaving, whichever of the scene and car audio reports it first;
 slow traffic in a moving
-and a stopped vehicle, and a vehicle that stops and moves on; walking away, which leaves the
-wait as it is, walking during the stop allowance with a short and a long auto-stop, and late in
-auto-stop; an unsure reading of walking and one of cycling, walking before a vehicle shows, a
-vehicle after walking, driving speed ending being on foot, Never, and walking while the car
-shows; a reading after the limit has passed and one for a drive that has ended; and what the
-Start shortcut states. `VehicleMotionTests` in
+and a stopped vehicle, and a vehicle that stops and moves on; walking away, which leaves a long
+wait as it is, walking during the stop allowance with a short and a long auto-stop and late in
+it, and late in auto-stop; an unsure reading of walking and one of cycling, walking before a
+vehicle shows, a vehicle after walking, Never, and walking while the car shows; a clock set
+back while on foot; a reading after the limit has passed and one for a drive that has ended;
+and what the Start shortcut states. `VehicleMotionTests` in
 `Tests/CompassCoreTests` covers each transition. Core Motion's own timing and accuracy can only
 be checked on a phone in a car ([Development](Developer-Development#device-validation)).
 

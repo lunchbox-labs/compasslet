@@ -254,6 +254,10 @@ final class DriveSessionController {
   /// How soon after Compasslet's CarPlay scene disconnects car audio stopping still counts as the
   /// same disconnect, since iOS reports the two in either order.
   static let sceneAndAudioGap: TimeInterval = 5
+  /// How long a stop in a vehicle keeps going, at most, once motion activity shows its owner on
+  /// foot, so a vehicle showing again can correct a wrong reading of walking. It only lengthens a
+  /// drive: the absence's own limit still applies when it ends later.
+  static let onFootGrace: TimeInterval = 60
   /// How long a reading shows travel before it counts as old.
   static let readingLifetime = CompassSample.travelLifetime
   /// How long a drive runs at most.
@@ -857,7 +861,8 @@ final class DriveSessionController {
   /// is a guess, because the car was awaited or only its audio stopped, gets at least
   /// `vehicleStopAllowance`, since a stop at a light shouldn't end the drive. One that Compasslet's
   /// CarPlay scene showed by disconnecting keeps its limit. On foot, the vehicle has gone, and so
-  /// has its allowance: the absence has its own limit, as without motion.
+  /// has its allowance: the drive ends at the absence's own limit, as without motion, or after
+  /// `onFootGrace` from when its owner left, within what the vehicle had, if that is later.
   private func carAbsence(of session: DriveSession) -> (since: Date, limit: TimeInterval)? {
     let absence: (since: Date, limit: TimeInterval)
     let isCertain: Bool
@@ -879,8 +884,15 @@ final class DriveSessionController {
       isCertain
       ? absence : (since: absence.since, limit: max(absence.limit, Self.vehicleStopAllowance))
     switch session.motion {
-    case .unknown, .onFoot: return absence
+    case .unknown: return absence
     case .inVehicle: return inVehicle
+    case .onFoot(let since):
+      let leftAt = max(absence.since, since)
+      let graceEnd = min(
+        leftAt.addingTimeInterval(Self.onFootGrace),
+        inVehicle.since.addingTimeInterval(inVehicle.limit))
+      guard graceEnd > absence.since.addingTimeInterval(absence.limit) else { return absence }
+      return (since: leftAt, limit: graceEnd.timeIntervalSince(leftAt))
     }
   }
 
@@ -925,6 +937,9 @@ final class DriveSessionController {
     case .left(let since, let sceneDisconnected) where since > now:
       session.car = .left(since: now, sceneDisconnected: sceneDisconnected)
     default: break
+    }
+    if case .onFoot(let since) = session.motion, since > now {
+      session.motionReading = .read(.onFoot(since: now))
     }
   }
 

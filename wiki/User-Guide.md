@@ -73,7 +73,9 @@ you chose. When it can't find CarPlay:
   Auto-Stop time if that is longer. Compasslet keeps using your location until it ends. Slow
   traffic that still moves faster than a walk counts as driving.
 - Once you walk away from the car, those 5 minutes no longer apply, and the Live Activity ends
-  when the Wait Time or Auto-Stop time does, counted from when you stopped driving.
+  when the Wait Time or Auto-Stop time does, counted from when you stopped driving. If a stop
+  has already run past that time, it ends about a minute after you walk away, so a wrong
+  reading of walking can be corrected.
 - With a Wait Time of 1 minute, the Start Live Activity shortcut says that the Live Activity
   ends after a minute without driving, or after 5 minutes if you're stopped in a vehicle.
 
