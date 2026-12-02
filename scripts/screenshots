@@ -88,6 +88,7 @@ APPEARANCE_PAGES = ("settings-appearance", "settings-appearance-global",
 LARGER_TEXT = (COMPASS_WITH_LIVE_ACTIVITY_BUTTON, LIVE_ACTIVITY_TIP, *TOUR, "settings",
                "settings-bottom", *APPEARANCE_PAGES, "settings-live-activity",
                "settings-live-activity-auto-stop-info", "settings-motion-denied",
+               "settings-motion-undecided",
                "compass-location-denied")
 CONTRAST = (COMPASS_WITH_LIVE_ACTIVITY_BUTTON, LIVE_ACTIVITY_TIP, "compass-settings-sheet",
             "settings")

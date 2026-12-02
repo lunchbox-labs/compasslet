@@ -407,8 +407,8 @@ final class DriveSessionController {
   }
 
   /// The phone app went to the background. A prompt closed by leaving the app may never get an
-  /// answer, so the request counts as made: opening the app doesn't ask again, but Enable Motion &
-  /// Fitness can.
+  /// answer, so the request counts as made: opening the app doesn't ask again, but Allow in
+  /// Settings can.
   func phoneEnteredBackground() {
     if case .asking = motionAccessRequest { motionAccessRequest = .asked }
   }

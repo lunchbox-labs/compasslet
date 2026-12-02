@@ -53,6 +53,19 @@ extension DriveSessionController.SetupStatus {
     }
   }
 
+  /// What Open Settings does in Settings, for a status it can change, saying what to turn on
+  /// there, since the row shows no status in its place.
+  var openSettingsHint: String {
+    switch self {
+    case .servicesDisabled:
+      "Opens the Settings app, where Location Services is under Privacy & Security."
+    case .preciseLocationRequired:
+      "Opens Compasslet’s page in the Settings app to turn on Precise Location."
+    case .ready, .permissionRequired, .denied, .restricted, .unavailable:
+      "Opens Compasslet’s page in the Settings app to allow location."
+    }
+  }
+
   /// Whether iPhone Settings can change this status, so Settings offers to open it.
   var canOpenSettings: Bool {
     switch self {
