@@ -5,14 +5,28 @@ import UIKit
 /// How often a drive updates its Live Activity, when the drive ends on its own after the car
 /// leaves, and whether it reads motion activity to tell.
 struct LiveActivitySettingsView: View {
-  var store: LiveActivitySettingsStore = .shared
-  var motion: any MotionActivitySensor = DeviceMotionActivitySensor.shared
+  let store: LiveActivitySettingsStore
+  let motion: any MotionActivitySensor
   /// Motion & Fitness access as last read after asking for it or returning to the app. Until
   /// then the view reads it from the sensor.
   @State private var answeredMotionAccess: MotionAuthorization?
   /// Whether access is being asked for, so the system's prompt may be showing.
   @State private var isAskingForMotionAccess = false
+  /// Whether the popover that explains when the Auto-Stop time starts is showing.
+  @State private var showingAutoStopInfo: Bool
   @Environment(\.scenePhase) private var scenePhase
+
+  /// `showingAutoStopInfo` opens the screen with the Auto-Stop popover showing, as for a
+  /// screenshot.
+  init(
+    store: LiveActivitySettingsStore = .shared,
+    motion: any MotionActivitySensor = DeviceMotionActivitySensor.shared,
+    showingAutoStopInfo: Bool = false
+  ) {
+    self.store = store
+    self.motion = motion
+    _showingAutoStopInfo = State(initialValue: showingAutoStopInfo)
+  }
 
   private var motionAccess: MotionAuthorization { answeredMotionAccess ?? motion.authorization }
 
@@ -30,10 +44,33 @@ struct LiveActivitySettingsView: View {
       Section {
         choices(LiveActivityAutoStop.allCases, keyPath: \.autoStop, title: \.title)
       } header: {
-        Text("Auto-Stop")
+        HStack {
+          Text("Auto-Stop")
+          Spacer()
+          Button {
+            showingAutoStopInfo = true
+          } label: {
+            Image(systemName: "info.circle")
+              .frame(minWidth: 44, minHeight: 44)
+              .contentShape(Rectangle())
+          }
+          .foregroundStyle(.tint)
+          .accessibilityLabel("About Auto-Stop")
+          .popover(isPresented: $showingAutoStopInfo) {
+            // Fits the text exactly, and scrolls only at the largest text sizes, where it is
+            // taller than the room the popover has.
+            ViewThatFits(in: .vertical) {
+              autoStopInfo
+              ScrollView { autoStopInfo }
+            }
+            // A fixed width, so the text wraps when the popover measures it.
+            .frame(width: 320)
+            .presentationCompactAdaptation(.popover)
+          }
+        }
       } footer: {
         Text(
-          "How long a Live Activity continues after CarPlay disconnects. If you keep driving, the time starts once you stop or slow to a crawl. Until it ends, Compasslet keeps using your location. This uses more battery. Live Activities always end automatically after 8 hours."
+          "How long the Live Activity keeps going after CarPlay disconnects. Uses location, and more battery, until it ends. 8 hours is the longest iOS allows a Live Activity."
         )
       }
       if motion.isAvailable { motionDetection }
@@ -49,6 +86,14 @@ struct LiveActivitySettingsView: View {
         answeredMotionAccess = motion.authorization
       }
     }
+  }
+
+  private var autoStopInfo: some View {
+    Text(
+      "The time starts once CarPlay disconnects and you stop or slow to a crawl, and starts over whenever you drive again. Choose a longer time if the Live Activity ends in heavy traffic or at long stops."
+    )
+    .fixedSize(horizontal: false, vertical: true)
+    .padding()
   }
 
   private var motionDetection: some View {
@@ -83,7 +128,7 @@ struct LiveActivitySettingsView: View {
       }
     } footer: {
       Text(
-        "Uses your iPhone’s motion activity while the Live Activity runs to tell a stop at a light from walking away from the car. When Compasslet can’t find CarPlay, the Live Activity then ends about a minute after you walk away, whatever the Wait Time or Auto-Stop time, though Auto-Stop at Never still keeps it running after CarPlay disconnects. If you haven’t opened Compasslet on CarPlay, it also keeps running for at least 5 minutes at a stop, using your location until it ends. Motion activity isn’t saved."
+        "Helps tell when you’re driving, so Auto-Stop can better judge when to end the Live Activity. Motion activity isn’t saved."
       )
     }
   }

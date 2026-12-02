@@ -98,12 +98,12 @@ In Compasslet's Settings › Live Activity:
 - **Auto-Stop** sets how long the Live Activity continues after CarPlay disconnects: 1 Minute
   (the default), 5 Minutes, 15 Minutes or Never. If you keep driving, the time starts once you
   stop or slow to a crawl. Until it ends, Compasslet keeps using your location. This uses more
-  battery. Live Activities always end automatically after 8 hours. If you dismissed the Live
-  Activity, or it couldn't start, Compasslet stops using your location a
-  minute after CarPlay disconnects whatever Auto-Stop is set to, and a Live Activity started
-  from Shortcuts or Siri away from the car still ends after the Start Live Activity action's
-  Wait Time passes without driving unless CarPlay connects. The same goes for a Live Activity
-  started again away from the car from Shortcuts or Siri.
+  battery. Live Activities always end automatically 8 hours after they start. If you dismissed
+  the Live Activity, or it couldn't start, Compasslet stops using your location a minute after
+  CarPlay disconnects whatever Auto-Stop is set to, and a Live Activity started from Shortcuts
+  or Siri away from the car still ends after the Start Live Activity action's Wait Time passes
+  without driving unless CarPlay connects. The same goes for a Live Activity started again away
+  from the car from Shortcuts or Siri.
 - **Motion Detection** lets Compasslet use your iPhone's motion activity to tell a stop at a
   light from walking away from the car, which changes when the Live Activity ends whatever
   Auto-Stop is set to, except Never. See [Motion Detection](#motion-detection).

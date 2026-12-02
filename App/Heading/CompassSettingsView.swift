@@ -44,7 +44,7 @@ struct CompassSettingsView: View {
           Text("Help")
         } footer: {
           Text(
-            "If the Live Activity doesn’t start when you connect to CarPlay, these shortcuts start it when CarPlay connects and end it when CarPlay disconnects."
+            "If the Live Activity doesn’t start with CarPlay, these shortcuts can start and end it."
           )
         }
         DiagnosticsSettingsSection()

@@ -14,7 +14,7 @@ struct AppearanceSettingsView: View {
       } header: {
         Text("Surfaces")
       } footer: {
-        Text("Fullscreen CarPlay uses the system’s layout and text sizes.")
+        Text("The Compasslet app on CarPlay doesn’t use these settings.")
       }
     }
     .navigationTitle("Appearance")
@@ -62,9 +62,7 @@ struct AppearanceDetailView: View {
               set: { follow in store.update { $0.setUsesGlobal(follow, for: surface) } }
             ))
         } footer: {
-          Text(
-            "Turning on replaces custom settings with global settings."
-          )
+          Text("Turning this on replaces custom settings with Global Appearance.")
         }
       }
       Section("Example") {
@@ -95,9 +93,7 @@ struct AppearanceDetailView: View {
           if value.readoutMode == nil {
             Text("This saved appearance hides the readout. Choose a mode to show it.")
           } else if surface != .phone, value.readoutMode == .both {
-            Text(
-              "The Dynamic Island shows only direction or degrees, and CarPlay and Apple Watch may too at the largest text sizes. Choose which one shows."
-            )
+            Text("The Dynamic Island has room for only one. Choose which one shows.")
           }
         }
         Section {
