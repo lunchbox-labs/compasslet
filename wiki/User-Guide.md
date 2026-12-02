@@ -62,8 +62,8 @@ walking away from the car.
 
 ### Motion Activity
 
-Compasslet asks for Motion & Fitness access when you first open it, once you've answered the
-location prompt. With it, Compasslet reads your iPhone's motion activity while the Live
+Compasslet asks for Motion & Fitness access when you open it, once you've allowed location,
+while CarPlay isn't connected and the Live Activity isn't running. With it, Compasslet reads your iPhone's motion activity while the Live
 Activity runs, so it can tell a stop at a light from walking away from the car. When it can't
 find CarPlay:
 
