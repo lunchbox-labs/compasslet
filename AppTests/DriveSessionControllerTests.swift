@@ -2697,6 +2697,21 @@ struct MotionDetectionTests {
     await expectEnd(justAfter: left + minutesToTheEnd * 60)
   }
 
+  /// A vehicle showing within the minute after walking corrects a wrong reading of walking: the
+  /// drive is in the vehicle again, with the allowance counted from then.
+  @Test func aVehicleWithinTheMinuteAfterWalkingKeepsTheDrive() async {
+    let left = await startThenLoseCarAudio()
+    motion.send(stoppedAtALight)
+    clock.run(until: left + 3 * 60)
+    motion.send(walking)
+    clock.run(until: left + 3 * 60 + 40)
+    motion.send(stoppedAtALight)
+    let backIn = clock.now
+    clock.run(until: left + 3 * 60 + onFootGrace + 1)
+    #expect(controller.isDriving)
+    await expectEnd(justAfter: backIn + stopAllowance)
+  }
+
   /// Walking that starts late in Auto-Stop's minute, after a disconnect the CarPlay scene saw,
   /// leaves that minute as it was.
   @Test func walkingLateInAutoStopDoesNotExtendIt() async {

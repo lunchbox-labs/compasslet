@@ -221,7 +221,7 @@ extension LiveActivityShortcut.StartOutcome {
         "Live Activity started. It ends soon after you stop driving unless CarPlay connects."
       }
     case .startedWithoutCarPlayReadingMotion:
-      "Live Activity started. It ends after a minute without driving, or after 5 minutes if you’re stopped in a vehicle, unless CarPlay connects."
+      "Live Activity started. Unless CarPlay connects, it ends after a minute without driving, or 5 minutes if you’re stopped in a vehicle."
     case .started: "Live Activity started."
     }
   }
