@@ -26,11 +26,13 @@ extension DriveSessionController.SetupStatus {
     }
   }
 
-  /// The value beside "Location Enabled" in Settings.
-  var locationEnabledValue: String {
+  /// The status beside "Location" in Settings, or nil where an action takes its place.
+  var permissionValue: String? {
     switch self {
-    case .ready, .preciseLocationRequired: "Yes"
-    case .permissionRequired, .denied, .restricted, .servicesDisabled, .unavailable: "No"
+    case .ready: "Allowed"
+    case .restricted: "Restricted"
+    case .unavailable: "Unavailable"
+    case .permissionRequired, .denied, .servicesDisabled, .preciseLocationRequired: nil
     }
   }
 
