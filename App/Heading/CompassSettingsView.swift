@@ -22,32 +22,38 @@ struct CompassSettingsView: View {
         Section("CarPlay") {
           NavigationLink("Live Activity") { LiveActivitySettingsView() }
         }
-        Section("Permissions") {
+        // Each permission is its own block, explained in its footer as the other settings are.
+        Section {
           LabeledContent("Location Enabled") {
             Text(drive.setupStatus.locationEnabledValue).foregroundStyle(.primary)
           }
-          Text(drive.setupStatus.settingsDetail).foregroundStyle(.primary)
           if drive.setupStatus == .permissionRequired {
             Button("Enable Location") { drive.askForLocationPermission() }
               .foregroundStyle(.tint)
-          } else if drive.setupStatus.canOpenSettings, drive.motionAccess != .denied {
+          } else if drive.setupStatus.canOpenSettings {
             settingsLink
           }
-          // A phone that doesn't report motion activity, as the simulator doesn't, has no row.
-          if let motion = drive.motionAccess {
+        } header: {
+          Text("Permissions")
+        } footer: {
+          Text(drive.setupStatus.settingsDetail)
+        }
+        // A phone that doesn't report motion activity, as the simulator doesn't, has no block.
+        if let motion = drive.motionAccess {
+          Section {
             LabeledContent("Motion & Fitness Enabled") {
               Text(motion.enabledValue).foregroundStyle(.primary)
             }
             .accessibilityFocused($motionRowFocused)
-            Text(motion.settingsDetail).foregroundStyle(.primary)
             if motion == .notDetermined {
               Button("Enable Motion & Fitness") { drive.askForMotionAccess() }
                 .foregroundStyle(.tint)
+            } else if motion == .denied {
+              settingsLink
             }
+          } footer: {
+            Text(motion.settingsDetail)
           }
-          // One link, since the Settings app shows both on Compasslet's page: after the
-          // motion rows when motion needs it, and otherwise after the location rows.
-          if drive.motionAccess == .denied { settingsLink }
         }
         Section {
           Button("Show Welcome Tour", action: showTour)
