@@ -12,7 +12,8 @@ final class TestMotionSensor: MotionActivitySensor {
   var answer = MotionAuthorization.authorized
   /// Whether asking waits for `answerPrompt()`, as while the system's prompt shows.
   var holdsPrompt = false
-  private var prompt: CheckedContinuation<Void, Never>?
+  /// Each request still waiting for the held prompt, so a second request while it shows counts.
+  private var prompts: [CheckedContinuation<Void, Never>] = []
   var requests = 0
   var starts = 0
   var stops = 0
@@ -27,18 +28,19 @@ final class TestMotionSensor: MotionActivitySensor {
   func requestAuthorization() async {
     requests += 1
     guard authorization == .notDetermined else { return }
-    if holdsPrompt { await withCheckedContinuation { prompt = $0 } }
+    if holdsPrompt { await withCheckedContinuation { prompts.append($0) } }
     authorization = answer
   }
 
-  /// Answers a prompt that `holdsPrompt` kept showing.
+  /// Answers a prompt that `holdsPrompt` kept showing, for every request waiting on it.
   func answerPrompt() {
-    prompt?.resume()
-    prompt = nil
+    let waiting = prompts
+    prompts = []
+    for prompt in waiting { prompt.resume() }
   }
 
-  /// Whether a held prompt is showing.
-  var isPromptShowing: Bool { prompt != nil }
+  /// How many requests wait for a held prompt.
+  var promptsShowing: Int { prompts.count }
 
   func start() {
     starts += 1

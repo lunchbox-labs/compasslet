@@ -147,6 +147,7 @@ struct CompassView: View {
       guard scenePhase == .active else {
         compass.stop(preservingLastReading: true)
         location.stop(preservingLastReading: true)
+        if scenePhase == .background { drive.phoneEnteredBackground() }
         return
       }
       // The phone readouts don't depend on ending leftover Live Activities, so the sensors
@@ -177,11 +178,12 @@ struct CompassView: View {
       settingsButtonFocused = true
       drive.requestPhoneAuthorization(isForeground: scenePhase == .active)
     }
-    // iOS can report the answer to the location prompt after the app is active again, when that
-    // activation has already passed, so Motion & Fitness is asked for when the answer arrives,
-    // only while the app is active and the tour isn't showing.
-    .onChange(of: drive.setupStatus) { previous, _ in
-      guard previous == .permissionRequired, !onboarding.isTouring else { return }
+    // iOS can report that location is allowed, after the location prompt or a change in the
+    // Settings app, once the app's activation has already passed, so Motion & Fitness is asked for
+    // then, only while the app is active and the tour isn't showing.
+    .onChange(of: drive.setupStatus) { _, status in
+      guard status == .ready || status == .preciseLocationRequired, !onboarding.isTouring
+      else { return }
       drive.requestPhoneAuthorization(isForeground: scenePhase == .active)
     }
     // A drive can end on its own while VoiceOver is on the button, as when its wait for CarPlay

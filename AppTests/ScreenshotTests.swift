@@ -661,7 +661,9 @@ final class ScreenshotTests: XCTestCase {
       }
       return controller
     }
-    let drive = drive(location: location)
+    // Motion activity reported and allowed, so the Settings sheet over the compass shows the
+    // same Motion & Fitness rows as the Settings captures.
+    let drive = drive(location: location, motion: TestMotionSensor())
     switch carPlay {
     case .disconnected: break
     case .connected: drive.carPlayConnected()
