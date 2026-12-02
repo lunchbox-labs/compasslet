@@ -15,6 +15,7 @@ struct LiveActivitySettingsView: View {
   /// Whether the popover that explains when the Auto-Stop time starts is showing.
   @State private var showingAutoStopInfo: Bool
   @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   /// `showingAutoStopInfo` opens the screen with the Auto-Stop popover showing, as for a
   /// screenshot.
@@ -94,10 +95,12 @@ struct LiveActivitySettingsView: View {
     )
     // The popover is declared in the section header, so it would take the header's style.
     .font(.body)
-    .foregroundStyle(.primary)
+    .fontWeight(.regular)
+    .foregroundStyle(Color.primary)
     .fixedSize(horizontal: false, vertical: true)
-    // Clear of the popover's rounded corners.
-    .padding(.horizontal, 24)
+    // Clear of the popover's rounded corners, with a little less at the accessibility sizes
+    // so long words still fit the fixed width.
+    .padding(.horizontal, dynamicTypeSize.isAccessibilitySize ? 16 : 24)
     .padding(.vertical, 20)
   }
 
