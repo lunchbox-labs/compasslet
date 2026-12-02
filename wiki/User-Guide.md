@@ -63,9 +63,9 @@ walking away from the car.
 ### Motion Activity
 
 Compasslet asks for Motion & Fitness access when you open it, once you've allowed location,
-while CarPlay isn't connected and the Live Activity isn't running. With it, Compasslet reads your iPhone's motion activity while the Live
-Activity runs, so it can tell a stop at a light from walking away from the car. When it can't
-find CarPlay:
+while CarPlay isn't connected and the Live Activity isn't running. With it, Compasslet reads
+your iPhone's motion activity while the Live Activity runs, so it can tell a stop at a light
+from walking away from the car. When it can't find CarPlay:
 
 - Once you walk away from the car, the Live Activity ends about a minute later, whatever the
   Wait Time or Auto-Stop is set to. Auto-Stop at Never still keeps it running after CarPlay
