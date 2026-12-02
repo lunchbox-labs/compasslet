@@ -34,9 +34,12 @@ struct CompassSettingsView: View {
                 drive.askForLocationPermission()
               }
             } else if drive.setupStatus.canOpenSettings {
-              openSettingsButton(hint: "Opens Compasslet’s page in the Settings app for location.")
+              openSettingsButton(hint: drive.setupStatus.openSettingsHint)
             }
           }
+          // One element named from what it shows, as "Location, Allow", so two Allow or Open
+          // Settings buttons are told apart.
+          .accessibilityElement(children: .combine)
         } header: {
           Text("Permissions")
         } footer: {
@@ -54,9 +57,10 @@ struct CompassSettingsView: View {
                 }
               } else {
                 openSettingsButton(
-                  hint: "Opens Compasslet’s page in the Settings app for Motion & Fitness.")
+                  hint: "Opens Compasslet’s page in the Settings app to allow Motion & Fitness.")
               }
             }
+            .accessibilityElement(children: .combine)
             .accessibilityFocused($motionRowFocused)
           } footer: {
             Text(motion.settingsDetail)
@@ -142,12 +146,14 @@ struct CompassSettingsView: View {
     }
   }
 
-  /// A permission row's action, in place of its status, bordered so it reads as a button.
+  /// A permission row's action, in place of its status, bordered so it reads as a button and
+  /// large so it is at least 44 points tall, since only the button and not its row takes a tap.
   private func actionButton(
     _ title: String, hint: String, action: @escaping () -> Void
   ) -> some View {
     Button(title, action: action)
       .buttonStyle(.bordered)
+      .controlSize(.large)
       .accessibilityHint(hint)
   }
 
