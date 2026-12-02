@@ -362,9 +362,10 @@ final class DriveSessionController {
     case .permissionRequired:
       if !requestedPermission { askForLocationPermission() }
     case .ready, .preciseLocationRequired:
-      guard case .notAsked = motionAccessRequest, current == nil, !isCarPlayConnected,
-        !isCarAudioConnected
-      else { return }
+      guard case .notAsked = motionAccessRequest, current == nil else { return }
+      // The route itself, since a notification can be missed while the app is suspended.
+      refreshCarAudio()
+      guard !isCarPlayConnected, !isCarAudioConnected else { return }
       askForMotionAccess()
     case .denied, .restricted, .servicesDisabled, .unavailable:
       break

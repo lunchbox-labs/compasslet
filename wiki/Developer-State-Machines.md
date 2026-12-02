@@ -17,7 +17,8 @@ Open failure states are listed here and under their machine, each tracked as an 
   speed, for its whole wait. Once something has played through the car and stopped, the drive
   counts the car as gone, and that wait is the auto-stop delay, a minute by default. With
   Motion & Fitness access ([motion detection](#motion-detection)), a vehicle that motion
-  activity shows gets at least five minutes for a stop. See [Car presence](#car-presence-and-the-absence-limit).
+  activity shows gets at least five minutes for a stop. See
+  [Car presence](#car-presence-and-the-absence-limit).
 
 These are fixed:
 
@@ -167,7 +168,8 @@ It is asked for in two ways:
 
 - `requestPhoneAuthorization`, which refreshes `setupStatus` first, while `notAsked`, location
   is allowed (`ready` or `preciseLocationRequired`), no drive runs and neither CarPlay nor car
-  audio shows. `CompassView` calls it on each foreground activation without the welcome tour,
+  audio shows, reading the audio route itself (`refreshCarAudio`) since its notification can be
+  missed while the app is suspended. `CompassView` calls it on each foreground activation without the welcome tour,
   when the tour ends, and when `setupStatus` becomes `ready` or `preciseLocationRequired` while
   the app is active and the tour isn't showing. iOS can report that location is allowed, after
   its prompt or a change in the Settings app, either before or after the activation, so
@@ -537,7 +539,8 @@ check ([Development](Developer-Development#device-validation)).
 
 `MotionDetectionTests` in `DriveSessionControllerTests.swift` covers, with `TestMotionSensor`:
 what it takes to read motion and what stops it, including access lost or allowed during a drive,
-in the Settings app or from Compasslet's Settings, and a dismissed Live Activity; the stop allowance after car audio stops, with a
+in the Settings app or from Compasslet's Settings, and a dismissed Live Activity; the stop
+allowance after car audio stops, with a
 longer auto-stop, during a short wait, after the scene has gone or the car was driven on, and
 not for a car the scene showed leaving, whichever of the scene and car audio reports it first;
 slow traffic in a moving
