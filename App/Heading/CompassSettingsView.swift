@@ -38,7 +38,7 @@ struct CompassSettingsView: View {
         } header: {
           Text("Permissions")
         } footer: {
-          Text(drive.setupStatus.settingsDetail)
+          permissionFooter(drive.setupStatus.settingsDetail, last: drive.motionAccess == nil)
         }
         // A phone that doesn't report motion activity, as the simulator doesn't, has no row.
         if let motion = drive.motionAccess {
@@ -58,7 +58,7 @@ struct CompassSettingsView: View {
             }
             .accessibilityFocused($motionRowFocused)
           } footer: {
-            Text(motion.settingsDetail)
+            permissionFooter(motion.settingsDetail, last: true)
           }
         }
         Section {
@@ -138,6 +138,32 @@ struct CompassSettingsView: View {
       if previous == .notDetermined, access != .notDetermined, access != nil {
         motionRowFocused = true
       }
+    }
+  }
+
+  /// Whether the permissions offer a way to change them in the Settings app: something is allowed,
+  /// which someone may want to turn off, and no row already shows Open Settings.
+  private var offersChangeInSettings: Bool {
+    let allowed = drive.setupStatus == .ready || drive.motionAccess == .authorized
+    let rowOpensSettings = drive.setupStatus.canOpenSettings || drive.motionAccess == .denied
+    return allowed && !rowOpensSettings
+  }
+
+  /// A permission's explanation, followed under the last permission by the link to change them
+  /// in the Settings app when `offersChangeInSettings`.
+  @ViewBuilder private func permissionFooter(_ detail: String, last: Bool) -> some View {
+    if last, offersChangeInSettings, let url = URL(string: UIApplication.openSettingsURLString) {
+      VStack(alignment: .leading, spacing: 0) {
+        Text(detail)
+        Link("Open Settings to Change Permissions", destination: url)
+          .foregroundStyle(.tint)
+          // A footer line is short, so the link gets the standard tap height.
+          .frame(minHeight: 44, alignment: .leading)
+          .contentShape(Rectangle())
+          .accessibilityHint("Opens Compasslet’s page in the Settings app.")
+      }
+    } else {
+      Text(detail)
     }
   }
 

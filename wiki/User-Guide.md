@@ -89,7 +89,8 @@ above.
 
 Compasslet's Settings › Permissions shows whether Compasslet has Motion & Fitness access. If
 you haven't answered the prompt, tap Allow beside Motion & Fitness to ask again; if access is
-off, Open Settings takes you to the Settings app. Until you allow it, the Wait Time and Auto-Stop time
+off, Open Settings takes you to the Settings app. While location or Motion & Fitness is
+allowed, Open Settings to Change Permissions under them takes you there to turn it off. Until you allow it, the Wait Time and Auto-Stop time
 apply as described above. Access can be off for Compasslet or, under Privacy & Security ›
 Motion & Fitness in the Settings app, for the whole iPhone. Motion activity isn't saved.
 
