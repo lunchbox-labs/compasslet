@@ -294,7 +294,7 @@ extension MotionAuthorization {
   var permissionValue: String {
     switch self {
     case .authorized: "Allowed"
-    case .notDetermined: "Not Asked"
+    case .notDetermined: "Not Set"
     case .denied: "Not Allowed"
     case .restricted: "Restricted"
     }
@@ -305,10 +305,12 @@ extension MotionAuthorization {
     switch self {
     case .authorized:
       "Motion activity helps tell when you’re driving, so Compasslet can better judge when to end the Live Activity. It isn’t saved."
-    case .notDetermined: "Motion & Fitness permission has not been granted yet."
+    // Says why to allow it, since Allow Motion & Fitness follows.
+    case .notDetermined:
+      "Motion activity helps tell when you’re driving, so Compasslet can better judge when to end the Live Activity."
     // It can also be off for the whole iPhone, so this doesn't say where.
     case .denied:
-      "Allow Motion & Fitness so Compasslet can better judge when to end the Live Activity."
+      "Turn on Motion & Fitness in the Settings app so Compasslet can better judge when to end the Live Activity."
     case .restricted:
       "Motion & Fitness access is restricted by this device’s settings or management."
     }

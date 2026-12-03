@@ -133,8 +133,8 @@ stateDiagram-v2
     direction LR
     [*] --> NotAsked
     NotAsked --> Asked: foreground activation or tour ends, notDetermined
-    NotAsked --> Asked: Allow Location or Allow
-    Asked --> Asked: Allow Location or Allow (activations don't ask again)
+    NotAsked --> Asked: Allow Location
+    Asked --> Asked: Allow Location (activations don't ask again)
     Asked --> NotAsked: permission decided
 ```
 
@@ -189,7 +189,7 @@ drive it ended isn't running during that activation, so the drive check alone wo
 
 Nothing asks in the background: the location observer (`observeAuthorization`) only refreshes
 the status. The Permissions section's Motion & Fitness row shows the access (Allowed, Not
-Asked, Not Allowed or Restricted). Its footer offers Allow Motion & Fitness while access is
+Set, Not Allowed or Restricted). Its footer offers Allow Motion & Fitness while access is
 `notDetermined`, the last footer offers Open Settings to Change Permissions while the Settings
 app can change a permission, and VoiceOver moves to the row once its prompt is answered, since
 the link goes away.

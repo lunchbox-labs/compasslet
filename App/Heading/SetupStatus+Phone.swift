@@ -30,7 +30,8 @@ extension DriveSessionController.SetupStatus {
   var permissionValue: String {
     switch self {
     case .ready: "Allowed"
-    case .permissionRequired: "Not Asked"
+    // Also after Allow Once ends, or a prompt closed unanswered, so not "Not Asked".
+    case .permissionRequired: "Not Set"
     case .denied: "Not Allowed"
     case .restricted: "Restricted"
     case .servicesDisabled: "Off"
