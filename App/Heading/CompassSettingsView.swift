@@ -9,6 +9,8 @@ struct CompassSettingsView: View {
   var testBuild = TestBuildIdentity(infoDictionary: Bundle.main.infoDictionary ?? [:])
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
+  @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
+  @Environment(\.accessibilityShowButtonShapes) private var showButtonShapes
   @AccessibilityFocusState private var closeFocused: Bool
   /// Take VoiceOver to a permission's row once its prompt is answered, since the Allow link that
   /// asked goes away.
@@ -174,11 +176,13 @@ struct CompassSettingsView: View {
   }
 
   /// A link in a footer, in the footer's text size. A footer line is short, so the link's own
-  /// label takes the standard tap height.
+  /// label takes the standard tap height. Only its tint sets it apart from the footer's text, so
+  /// Differentiate Without Color and Button Shapes underline it.
   private func footerLink(_ action: FooterAction) -> some View {
     Button(action: action.perform) {
       Text(action.title)
         .font(.footnote)
+        .underline(differentiateWithoutColor || showButtonShapes)
         .frame(minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
     }
