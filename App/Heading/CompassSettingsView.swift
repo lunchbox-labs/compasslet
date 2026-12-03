@@ -10,8 +10,9 @@ struct CompassSettingsView: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
   @AccessibilityFocusState private var closeFocused: Bool
-  /// Takes VoiceOver to the Motion & Fitness row once its prompt is answered, since the Allow
-  /// button that asked goes away.
+  /// Take VoiceOver to a permission's row once its prompt is answered, since the Allow link that
+  /// asked goes away.
+  @AccessibilityFocusState private var locationRowFocused: Bool
   @AccessibilityFocusState private var motionRowFocused: Bool
 
   var body: some View {
@@ -23,44 +24,36 @@ struct CompassSettingsView: View {
         Section("CarPlay") {
           NavigationLink("Live Activity") { LiveActivitySettingsView() }
         }
-        // Each permission is one row, explained in its footer as the other settings are. The
-        // row shows its status, or is itself the button for the action that changes it.
+        // Each permission is one row that shows its status, explained in its footer as the other
+        // settings are. A footer offers what changes the status: asking, for a permission not
+        // asked yet, and under the last permission, the Settings app.
         Section {
-          if let value = drive.setupStatus.permissionValue {
-            statusRow("Location", value: value)
-          } else if drive.setupStatus == .permissionRequired {
-            actionRow("Location", action: "Allow", hint: "Asks for location access.") {
-              drive.askForLocationPermission()
-            }
-          } else if drive.setupStatus.canOpenSettings {
-            openSettingsRow("Location", hint: drive.setupStatus.openSettingsHint)
-          }
+          statusRow("Location", value: drive.setupStatus.permissionValue)
+            .accessibilityFocused($locationRowFocused)
         } header: {
           Text("Permissions")
         } footer: {
           permissionFooter(
             drive.setupStatus.settingsDetail,
-            linksToSettings: drive.setupStatus == .ready && drive.motionAccess != .authorized)
+            ask: drive.setupStatus == .permissionRequired
+              ? FooterAction(title: "Allow Location", hint: "Asks for location access.") {
+                drive.askForLocationPermission()
+              } : nil,
+            last: drive.motionAccess == nil)
         }
         // A phone that doesn't report motion activity, as the simulator doesn't, has no row.
         if let motion = drive.motionAccess {
           Section {
-            Group {
-              if let value = motion.permissionValue {
-                statusRow("Motion & Fitness", value: value)
-              } else if motion == .notDetermined {
-                actionRow(
-                  "Motion & Fitness", action: "Allow", hint: "Asks for Motion & Fitness access."
-                ) { drive.askForMotionAccess() }
-              } else {
-                openSettingsRow(
-                  "Motion & Fitness",
-                  hint: "Opens Compasslet’s page in the Settings app to allow Motion & Fitness.")
-              }
-            }
-            .accessibilityFocused($motionRowFocused)
+            statusRow("Motion & Fitness", value: motion.permissionValue)
+              .accessibilityFocused($motionRowFocused)
           } footer: {
-            permissionFooter(motion.settingsDetail, linksToSettings: motion == .authorized)
+            permissionFooter(
+              motion.settingsDetail,
+              ask: motion == .notDetermined
+                ? FooterAction(
+                  title: "Allow Motion & Fitness", hint: "Asks for Motion & Fitness access."
+                ) { drive.askForMotionAccess() } : nil,
+              last: true)
           }
         }
         Section {
@@ -136,6 +129,11 @@ struct CompassSettingsView: View {
     .task {
       closeFocused = true
     }
+    .onChange(of: drive.setupStatus) { previous, status in
+      if previous == .permissionRequired, status != .permissionRequired {
+        locationRowFocused = true
+      }
+    }
     .onChange(of: drive.motionAccess) { previous, access in
       if previous == .notDetermined, access != .notDetermined, access != nil {
         motionRowFocused = true
@@ -143,28 +141,50 @@ struct CompassSettingsView: View {
     }
   }
 
-  /// A permission's explanation. Under the last allowed permission, it ends with a link to the
-  /// Settings app, where someone can turn an allowed permission off, since its row shows only
-  /// Allowed. A row that shows Open Settings is about turning the other permission on, so the link
-  /// shows beside it too.
-  @ViewBuilder private func permissionFooter(_ detail: String, linksToSettings: Bool) -> some View {
-    if linksToSettings, let url = URL(string: UIApplication.openSettingsURLString) {
-      VStack(alignment: .leading, spacing: 0) {
-        Text(detail)
-        Link(destination: url) {
-          // The footer's size, though a footer line is short, so the link's own label takes the
-          // standard tap height.
-          Text("Open Settings to Change Permissions")
-            .font(.footnote)
-            .frame(minHeight: 44, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .foregroundStyle(.tint)
-        .accessibilityHint("Opens Compasslet’s page in the Settings app.")
-      }
-    } else {
+  /// What a permission's footer offers beneath its explanation, such as asking for it.
+  private struct FooterAction {
+    let title: String
+    let hint: String
+    let perform: () -> Void
+  }
+
+  /// Whether the Settings app can change a permission: one that is allowed, refused, approximate
+  /// or off there. One not asked yet isn't listed there until Compasslet asks.
+  private var settingsCanChangePermissions: Bool {
+    drive.setupStatus == .ready || drive.setupStatus.canOpenSettings
+      || drive.motionAccess == .authorized || drive.motionAccess == .denied
+  }
+
+  /// A permission's explanation, with what changes its status beneath: `ask` for a permission not
+  /// asked yet, and under the `last` permission, the Settings app while it can change one.
+  private func permissionFooter(_ detail: String, ask: FooterAction?, last: Bool) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
       Text(detail)
+      if let ask { footerLink(ask) }
+      if last, settingsCanChangePermissions,
+        let url = URL(string: UIApplication.openSettingsURLString)
+      {
+        footerLink(
+          FooterAction(
+            title: "Open Settings to Change Permissions",
+            hint: "Opens Compasslet’s page in the Settings app."
+          ) { openURL(url) })
+      }
     }
+  }
+
+  /// A link in a footer, in the footer's text size. A footer line is short, so the link's own
+  /// label takes the standard tap height.
+  private func footerLink(_ action: FooterAction) -> some View {
+    Button(action: action.perform) {
+      Text(action.title)
+        .font(.footnote)
+        .frame(minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.borderless)
+    .foregroundStyle(.tint)
+    .accessibilityHint(action.hint)
   }
 
   /// A permission row that shows its status, read by VoiceOver as one element, such as
@@ -176,70 +196,10 @@ struct CompassSettingsView: View {
     .accessibilityElement(children: .combine)
   }
 
-  /// A permission row that is itself the button for its action, so the whole row takes a tap and
-  /// it stays the height of the other rows, with the action as a pill in place of the status.
-  /// VoiceOver reads the row as one button named from what it shows, such as "Location, Allow",
-  /// and Voice Control answers to the action or the permission.
-  private func actionRow(
-    _ title: String, action: String, hint: String, perform: @escaping () -> Void
-  ) -> some View {
-    Button(action: perform) {
-      LabeledContent {
-        PermissionActionPill(title: action)
-      } label: {
-        Text(title).foregroundStyle(Color.primary)
-      }
-      .contentShape(Rectangle())
-    }
-    .accessibilityHint(hint)
-    .accessibilityInputLabels([Text(action), Text(title)])
-  }
-
-  @ViewBuilder private func openSettingsRow(_ title: String, hint: String) -> some View {
-    if let url = URL(string: UIApplication.openSettingsURLString) {
-      actionRow(title, action: "Open Settings", hint: hint) { openURL(url) }
-    }
-  }
-
   /// Copies the full SHA, which the row shortens, and tells VoiceOver it worked.
   private func copyCommit(_ testBuild: TestBuildIdentity) {
     UIPasteboard.general.string = testBuild.commit
     AccessibilityNotification.Announcement("Commit copied").post()
-  }
-}
-
-/// A permission row's action in place of its status: tinted text on a faint pill. The pill is
-/// drawn past the text's height so the row stays the height of the other rows. Increase Contrast
-/// and Differentiate Without Color outline it too, since the faint fill barely shows against the
-/// row. At the accessibility sizes, where the row stacks and the text can wrap, it is a rounded
-/// rectangle around the text instead, so wrapped text stays inside its shape.
-private struct PermissionActionPill: View {
-  let title: String
-  // Grow with the text so the pill keeps its proportions at large sizes.
-  @ScaledMetric(relativeTo: .body) private var horizontalInset = 12
-  @ScaledMetric(relativeTo: .body) private var verticalInset = 6
-  @Environment(\.colorSchemeContrast) private var contrast
-  @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
-  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-  var body: some View {
-    let text = Text(title).foregroundStyle(.tint).padding(.horizontal, horizontalInset)
-    if dynamicTypeSize.isAccessibilitySize {
-      text
-        .padding(.vertical, verticalInset)
-        .background { decoration(RoundedRectangle(cornerRadius: 12, style: .continuous)) }
-    } else {
-      text.background { decoration(Capsule()).padding(.vertical, -verticalInset) }
-    }
-  }
-
-  private func decoration(_ shape: some Shape) -> some View {
-    ZStack {
-      shape.fill(.tint.opacity(0.18))
-      if contrast == .increased || differentiateWithoutColor {
-        shape.stroke(.tint, lineWidth: 1)
-      }
-    }
   }
 }
 
@@ -330,12 +290,13 @@ struct PhoneLocationReadout: View {
 
 /// The phone's copy for Motion & Fitness access in Settings.
 extension MotionAuthorization {
-  /// The status beside "Motion & Fitness" in Settings, or nil where an action takes its place.
-  var permissionValue: String? {
+  /// The status beside "Motion & Fitness" in Settings.
+  var permissionValue: String {
     switch self {
     case .authorized: "Allowed"
+    case .notDetermined: "Not Asked"
+    case .denied: "Not Allowed"
     case .restricted: "Restricted"
-    case .notDetermined, .denied: nil
     }
   }
 

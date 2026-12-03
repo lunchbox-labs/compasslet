@@ -36,7 +36,7 @@ that each last longer than the Auto-Stop time. On a fresh install, confirm that 
 Motion & Fitness prompt shows right after the location prompt is allowed, and on an
 update with location already allowed, on first opening; that a Start shortcut bringing
 Compasslet to the front doesn't show it; and that after closing it by leaving the app,
-Allow beside Motion & Fitness in Settings still asks. Then, with access allowed, confirm
+Allow Motion & Fitness in Settings still asks. Then, with access allowed, confirm
 that the Live Activity survives a stop of a few
 minutes after audio stops, that after walking away from the parked car it ends once
 Auto-Stop's time has passed, or about a minute after walking if the stop had already run

@@ -125,8 +125,8 @@ or the user choosing Ask Next Time in Settings) can ask again.
 Phone activation asks through `requestPhoneAuthorization` (line 104): only in the foreground,
 never while the welcome tour is showing (`CompassView.swift:164` and `:186`), and not when it
 already asked in this period, so the inactive and active phases the prompt itself causes don't
-ask twice. Allow Location on the main screen's location notice, or Allow beside Location in the
-Settings sheet, asks directly, even after a prompt that closed without an answer.
+ask twice. Allow Location on the main screen's location notice, or in the Settings sheet under
+the Location row, asks directly, even after a prompt that closed without an answer.
 
 ```mermaid
 stateDiagram-v2
@@ -162,7 +162,8 @@ still the one `asking`, reads the access again and refreshes the running drive's
 so access allowed from Settings during a drive applies at once. `phoneEnteredBackground`, which
 `CompassView` calls when the phone scene goes to the background, turns `asking` into `asked`: a
 prompt closed by leaving the app may never be answered, so opening the app doesn't ask again but
-Allow in Settings can, and the late answer to the first request doesn't end the second.
+Allow Motion & Fitness in Settings can, and the late answer to the first request doesn't end the
+second.
 
 It is asked for in two ways:
 
@@ -178,8 +179,8 @@ It is asked for in two ways:
   refused, restricted or off leaves motion unasked until it is allowed; and a prompt that
   closed without an answer isn't asked again on return. Opening the app in the car doesn't
   ask.
-- Allow beside Motion & Fitness in the Settings sheet's Permissions section
-  (`CompassSettingsView`), which asks even after `asked`, but not while `asking`.
+- Allow Motion & Fitness, under the Motion & Fitness row in the Settings sheet's Permissions
+  section (`CompassSettingsView`), which asks even after `asked`, but not while `asking`.
 
 `LiveActivityShortcut.start` holds the request (`holdMotionAccessRequest`) from just before it
 brings the app to the front until it has started the Live Activity again or the user declined,
@@ -187,10 +188,11 @@ since the prompt could keep the Live Activity from starting and the user may be 
 drive it ended isn't running during that activation, so the drive check alone wouldn't stop it.
 
 Nothing asks in the background: the location observer (`observeAuthorization`) only refreshes
-the status. The Permissions section's Motion & Fitness row shows Allowed or Restricted, or in
-their place an Allow button while access is `notDetermined` and Open Settings while it is
-`denied`, and moves VoiceOver to the row once its prompt is answered, since the button goes
-away.
+the status. The Permissions section's Motion & Fitness row shows the access (Allowed, Not
+Asked, Not Allowed or Restricted). Its footer offers Allow Motion & Fitness while access is
+`notDetermined`, the last footer offers Open Settings to Change Permissions while the Settings
+app can change a permission, and VoiceOver moves to the row once its prompt is answered, since
+the link goes away.
 
 ```mermaid
 stateDiagram-v2
@@ -199,9 +201,9 @@ stateDiagram-v2
     NotAsked --> Held: Start shortcut brings the app to the front
     Held --> NotAsked: shortcut done
     NotAsked --> Asking: active, no tour, location allowed, no drive or car, notDetermined
-    NotAsked --> Asking: Allow in Settings
-    Held --> Asking: Allow in Settings
-    Asked --> Asking: Allow in Settings, still notDetermined
+    NotAsked --> Asking: Allow Motion & Fitness in Settings
+    Held --> Asking: Allow Motion & Fitness in Settings
+    Asked --> Asking: Allow Motion & Fitness in Settings, still notDetermined
     Asking --> Asked: iOS answers that request
     Asking --> Asked: app goes to the background
 ```

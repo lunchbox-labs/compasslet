@@ -178,8 +178,8 @@ final class ScreenshotTests: XCTestCase {
     // the prompt, and refused, which offers the Settings app.
     Screen(name: "settings-motion-undecided") { ScreenshotTests.settings(motion: .notDetermined) },
     Screen(name: "settings-motion-denied") { ScreenshotTests.settings(motion: .denied) },
-    // Location refused with motion allowed: its row opens the Settings app, and the link under
-    // Motion & Fitness, the one allowed, does too.
+    // Location refused with motion allowed, with the link to the Settings app under the last
+    // permission.
     Screen(name: "settings-location-denied") { ScreenshotTests.settings(location: .denied) },
     Screen(name: "settings-diagnostics-export", onlyWhenNamed: true, presentsSheet: true) {
       AnyView(
