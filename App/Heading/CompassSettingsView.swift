@@ -152,8 +152,10 @@ struct CompassSettingsView: View {
       VStack(alignment: .leading, spacing: 0) {
         Text(detail)
         Link(destination: url) {
-          // A footer line is short, so the link's own label takes the standard tap height.
+          // The footer's size, though a footer line is short, so the link's own label takes the
+          // standard tap height.
           Text("Open Settings to Change Permissions")
+            .font(.footnote)
             .frame(minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }
