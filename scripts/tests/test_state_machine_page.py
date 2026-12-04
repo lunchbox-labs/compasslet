@@ -1,0 +1,82 @@
+"""The State Machines wiki page cites code that exists, and tracks each failure state as an issue."""
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PAGE = ROOT / 'wiki/Developer-State-Machines.md'
+SWIFT_DIRECTORIES = ('App', 'Shared', 'CompassActivity', 'Sources', 'AppTests', 'Tests')
+ISSUE = r'\[#(\d+)\]\(https://github\.com/lunchbox-labs/compasslet/issues/\1\)'
+PULL_REQUEST = r'\[#(\d+)\]\(https://github\.com/lunchbox-labs/compasslet/pull/\d+\)'
+SYMBOL = re.compile(r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*(?:\(\))?')
+
+
+def failure_lists(text):
+    """The open and fixed failure state entries listed before the Overview."""
+    introduction = text.split('\n## Overview', 1)[0]
+    open_part, _, fixed_part = introduction.partition('\nThese are fixed:')
+    entries = lambda part: re.findall(r'^- (.+(?:\n  .+)*)', part, flags=re.MULTILINE)
+    return entries(open_part), entries(fixed_part)
+
+
+class StateMachinePageTests(unittest.TestCase):
+    text = PAGE.read_text()
+
+    def test_code_references_are_pinned_to_one_commit(self):
+        commits = set(re.findall(r'compasslet/(?:tree|blob)/([0-9a-f]{7,40})', self.text))
+        self.assertEqual(len(commits), 1,
+                         'Re-pin every reference to one main commit, or keep the current pin')
+
+    def test_cited_files_exist(self):
+        paths = set(re.findall(r'\b((?:App|Shared|CompassActivity|Sources|Tests|AppTests|scripts)/'
+                               r'[\w+./-]+\.(?:swift|py|m|yml))', self.text))
+        names = set(re.findall(r'`(\w+(?:\+\w+)?\.swift)`', self.text))
+        swift_files = {path.name for directory in SWIFT_DIRECTORIES
+                       for path in (ROOT / directory).rglob('*.swift')}
+        self.assertTrue(paths)
+        for path in sorted(paths):
+            with self.subTest(path=path):
+                self.assertTrue((ROOT / path).is_file(), path + ' no longer exists')
+        for name in sorted(names):
+            with self.subTest(file=name):
+                self.assertIn(name, swift_files)
+
+    def test_cited_symbols_exist(self):
+        source = '\n'.join(path.read_text() for directory in SWIFT_DIRECTORIES
+                           for path in (ROOT / directory).rglob('*.swift'))
+        identifiers = set(re.findall(r'[A-Za-z_]\w*', source))
+        # Diagram states are named on the page, not in code.
+        diagrams = '\n'.join(re.findall(r'```mermaid\n(.*?)```', self.text, flags=re.DOTALL))
+        identifiers |= set(re.findall(r'[A-Za-z_]\w*', diagrams))
+        checked = 0
+        for token in sorted(set(re.findall(r'`([^`\n]+)`', self.text))):
+            if not SYMBOL.fullmatch(token) or token.endswith('.swift'):
+                continue
+            parts = token.removesuffix('()').split('.')
+            # A lone lowercase word, such as `waiting`, may be a state rather than a symbol.
+            if len(parts) == 1 and not parts[0][0].isupper():
+                continue
+            checked += 1
+            with self.subTest(symbol=token):
+                self.assertFalse([part for part in parts if part not in identifiers],
+                                 'Name code that exists, by file and symbol')
+        self.assertGreater(checked, 50)
+
+    def test_failure_states_link_their_issue_and_fix(self):
+        open_entries, fixed_entries = failure_lists(self.text)
+        machines = self.text.split('\n## Overview', 1)[1]
+        for entry in open_entries:
+            issue = re.match(ISSUE, entry)
+            with self.subTest(entry=entry[:60]):
+                self.assertTrue(issue, 'Start each open failure state with its issue link')
+                self.assertIn('/issues/' + issue.group(1), machines,
+                              'List an open failure state under its machine too')
+        self.assertTrue(fixed_entries)
+        for entry in fixed_entries:
+            with self.subTest(entry=entry[:60]):
+                self.assertRegex(entry, '^' + ISSUE + r', fixed by\s+' + PULL_REQUEST,
+                                 'Mark a fixed failure state with the pull request that fixed it')
+
+
+if __name__ == '__main__':
+    unittest.main()
