@@ -9,21 +9,31 @@ SOURCE_DIRECTORIES = ('App', 'Shared', 'CompassActivity')
 # What comes before a string literal that is a visible heading, control label or title. A
 # confirmation dialog's title is a question, so it stays in sentence case and isn't listed.
 LABEL_PREFIXES = (
-    r'\b(?:Button|DisclosureGroup|Label|LabeledContent|Menu|NavigationLink|Picker|Section|Stepper'
-    r'|Toggle|alert|navigationTitle)\(\s*',
+    # A button's label given as a trailing view, tried before a label given as its first argument.
+    r'\bButton\((?:[^()\n]|\([^()\n]*\))*\)\s*\{\s*Text\(\s*',
+    r'\b(?:Button|DisclosureGroup|Label|LabeledContent|Link|Menu|NavigationLink|Picker|Section'
+    r'|Stepper|Toggle|alert|navigationTitle)\(\s*',
     r'\baccessibilityAction\(named:\s*',
     # A section's header and a control's label given as views.
     r'\b(?:header|label):\s*\{\s*(?:Text|Label)\(\s*',
-    # Shortcut actions, their parameters and CarPlay templates.
+    # Shortcut actions, their parameters, tips and CarPlay templates.
     r'\btitle: LocalizedStringResource \{\s*',
+    r'\bvar title: Text \{\s*Text\(\s*',
     r'\b(?:short)?[tT]itle:\s*',
 )
-LABEL = re.compile(r'(?:' + '|'.join(LABEL_PREFIXES) + r')"((?:[^"\\]|\\.)*)"')
+LABEL_PREFIX = re.compile(r'(?:' + '|'.join(LABEL_PREFIXES) + r')')
+STRING = r'"((?:[^"\\]|\\.)*)"'
+# What follows a prefix: a string, a choice between two strings, or a property's name.
+LITERAL = re.compile(STRING)
+CHOICE = re.compile(r'[\w.!]+\s*\?\s*' + STRING + r'\s*:\s*' + STRING)
+NAME = re.compile(r'(\w+)\s*[,)]')
 
-# A type's `title` property listing a title for each case, as a menu, picker or screen shows it.
+# A type's `title` property or function listing a title for each case, as a menu, picker, screen
+# or tour step shows it.
 TITLE_PROPERTY = re.compile(
     r'^(?:[\w ]*?)(?:extension|enum|struct) ([\w.]+)[^{\n]*\{(?:(?!^\S).)*?'
-    r'\n(\s*)(?:\w+ )*var title: String \{\s*switch self \{(.*?)\n\2\}',
+    r'\n(\s*)(?:\w+ )*(?:var title: String|func title\([^)]*\) -> String) \{\s*switch [\w.]+ \{'
+    r'(.*?)\n\2\}',
     re.MULTILINE | re.DOTALL)
 CASE_TITLE = re.compile(r'case [^:\n]+:\s*"((?:[^"\\]|\\.)*)"')
 # Types whose title is a status message, which stays in sentence case.
@@ -46,8 +56,9 @@ def title_case_problems(label):
     words = [word for word in words if word]
     problems = []
     for index, word in enumerate(words):
-        # Product names, numbers and units such as “km/h” keep their own form.
-        if word in PRODUCT_NAMES or not word[0].isalpha() or re.search(r'[\d/]', word):
+        # Product names, also possessive, numbers and units such as “km/h” keep their own form.
+        if (re.sub(r"[’']s$", '', word) in PRODUCT_NAMES or not word[0].isalpha()
+                or re.search(r'[\d/]', word)):
             continue
         parts = word.split('-')
         for position, part in enumerate(parts):
@@ -66,18 +77,44 @@ def title_case_problems(label):
     return problems
 
 
+def property_strings(source, name):
+    """The strings a computed `String` property named `name` returns, with their offsets."""
+    declaration = re.search(rf'\bvar {name}: String \{{', source)
+    if not declaration:
+        return []
+    depth, end = 1, declaration.end()
+    while depth and end < len(source):
+        depth += {'{': 1, '}': -1}.get(source[end], 0)
+        end += 1
+    return [(match.start(1), match.group(1))
+            for match in LITERAL.finditer(source, declaration.end(), end)]
+
+
+def prefixed_strings(source):
+    """The labels that follow a prefix, as a string, a choice of strings or a `String` property."""
+    for prefix in LABEL_PREFIX.finditer(source):
+        start = prefix.end()
+        if match := LITERAL.match(source, start):
+            yield match.start(1), match.group(1)
+        elif match := CHOICE.match(source, start):
+            yield match.start(1), match.group(1)
+            yield match.start(2), match.group(2)
+        elif match := NAME.match(source, start):
+            yield from property_strings(source, match.group(1))
+
+
 def labels():
     for directory in SOURCE_DIRECTORIES:
         for path in sorted((ROOT / directory).rglob('*.swift')):
             source = path.read_text()
-            found = [(match.start(1), match.group(1)) for match in LABEL.finditer(source)]
+            found = list(prefixed_strings(source))
             for match in TITLE_PROPERTY.finditer(source):
                 if match.group(1) in STATUS_TITLES:
                     continue
                 offset = match.start(3)
                 found += [(offset + case.start(1), case.group(1))
                           for case in CASE_TITLE.finditer(match.group(3))]
-            for start, text in found:
+            for start, text in sorted(set(found)):
                 # A label built at run time, such as a count, isn't checked here.
                 if '\\(' in text:
                     continue
@@ -91,7 +128,7 @@ class TitleCaseRuleTests(unittest.TestCase):
                       'Show iPhone Readout', 'About Auto-Stop', 'Every 5 Seconds', 'Motion & Fitness',
                       'Turn It On', 'Turn On Location Services', 'Set Up CarPlay',
                       'Turn-by-Turn Directions', 'Allow iCloud Sync', 'Speed in km/h',
-                      'Stop the drive?'):
+                      'Use iPhone’s Compass', 'Stop the drive?'):
             with self.subTest(label=label):
                 self.assertEqual(title_case_problems(label), [])
 
@@ -106,12 +143,22 @@ class TitleCaseRuleTests(unittest.TestCase):
         source = '\n'.join((
             'Section { } header: {', '  Text("Text size")', '}',
             'Button { } label: { Text("skip") }',
+            'Button(action: finish) { Text("go back") }',
+            'Button(isLast ? "done" : "next") { }',
+            'Link("open settings", destination: url)',
+            'Label(action, systemImage: "play")',
+            'var action: String { running ? "end it" : "start it" }',
+            'var title: Text { Text("tip title") }',
             'enum Option {', '  var title: String {', '    switch self {',
-            '    case .a: "Minor ticks"', '    }', '  }', '}'))
-        found = [match.group(1) for match in LABEL.finditer(source)]
+            '    case .a: "Minor ticks"', '    }', '  }', '}',
+            'struct Tour {', '  private func title(_ step: Step) -> String {', '    switch step {',
+            '    case .a: "Welcome to the app"', '    }', '  }', '}'))
+        found = [text for _, text in prefixed_strings(source)]
         found += [case.group(1) for match in TITLE_PROPERTY.finditer(source)
                   for case in CASE_TITLE.finditer(match.group(3))]
-        self.assertEqual(sorted(found), ['Minor ticks', 'Text size', 'skip'])
+        self.assertEqual(sorted(found), [
+            'Minor ticks', 'Text size', 'Welcome to the app', 'done', 'end it', 'go back', 'next',
+            'open settings', 'skip', 'start it', 'tip title'])
 
 
 class UICapitalizationTests(unittest.TestCase):
@@ -122,7 +169,7 @@ class UICapitalizationTests(unittest.TestCase):
             with self.subTest(location=location, label=text):
                 self.assertEqual(title_case_problems(text), [],
                                  'Use title case for headings and control labels')
-        self.assertGreater(found, 60)
+        self.assertGreater(found, 80)
 
 
 if __name__ == '__main__':

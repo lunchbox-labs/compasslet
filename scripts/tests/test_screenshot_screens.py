@@ -12,15 +12,39 @@ VIEW = re.compile(
     r'(?:struct|class)\s+(\w+)\s*(?:<[^>]*>)?\s*:\s*(?:[\w.<>]+,\s*)*View\b', re.MULTILINE)
 
 
+# Strings and comments, whose braces don't open or close a body.
+STRING_OR_COMMENT = re.compile(r'"""(?:[^\\]|\\.)*?"""|"(?:[^"\\\n]|\\.)*"|/\*.*?\*/|//[^\n]*',
+                               re.DOTALL)
+
+
+def body_end(code, start):
+    """Where the body whose `{` is at `start` ends, in code with strings and comments blanked."""
+    depth = 0
+    for index in range(start, len(code)):
+        depth += {'{': 1, '}': -1}.get(code[index], 0)
+        if depth == 0:
+            return index
+    return len(code)
+
+
+def screen_views(source):
+    """Each view that sets a navigation title, credited to the innermost view around it."""
+    code = STRING_OR_COMMENT.sub(lambda match: ' ' * len(match.group()), source)
+    views = []
+    for declaration in VIEW.finditer(code):
+        start = code.index('{', declaration.end())
+        views.append((start, body_end(code, start), declaration.group(1)))
+    for title in re.finditer(r'\.navigationTitle\(', code):
+        around = [view for view in views if view[0] < title.start() < view[1]]
+        if around:
+            yield max(around)[2]
+
+
 def screens():
     """Views that set a navigation title, which is what makes a view a screen of its own."""
     for path in sorted((ROOT / 'App').rglob('*.swift')):
-        source = path.read_text()
-        declarations = list(VIEW.finditer(source))
-        for index, declaration in enumerate(declarations):
-            end = declarations[index + 1].start() if index + 1 < len(declarations) else len(source)
-            if '.navigationTitle(' in source[declaration.end():end]:
-                yield path.relative_to(ROOT), declaration.group(1)
+        for view in dict.fromkeys(screen_views(path.read_text())):
+            yield path.relative_to(ROOT), view
 
 
 class ScreenshotScreenTests(unittest.TestCase):
@@ -41,6 +65,14 @@ class ScreenshotScreenTests(unittest.TestCase):
             'struct C<Content: View>: View {}', 'final class D: Equatable, View {}',
             'struct E: Equatable {}'))
         self.assertEqual([match.group(1) for match in VIEW.finditer(source)], ['A', 'B', 'C', 'D'])
+
+    def test_credits_a_title_to_the_view_around_it(self):
+        source = '\n'.join((
+            'struct Screen: View {', '  private struct Row: View {',
+            '    var body: some View { Text("}") }', '  }',
+            '  var body: some View { List { Row() }.navigationTitle("Screen") }', '}',
+            'struct Other: View {', '  var body: some View { Text("x") }', '}'))
+        self.assertEqual(list(screen_views(source)), ['Screen'])
 
 
 if __name__ == '__main__':

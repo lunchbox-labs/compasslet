@@ -15,14 +15,17 @@ SYMBOL = re.compile(r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*(?:\((?:\w+:)*\))?')
 PLATFORM_SYMBOLS = frozenset(('carWindow',))
 
 
+# String literals, which are kept, and comments, which are dropped.
+STRING_OR_COMMENT = re.compile(r'"""(?:[^\\]|\\.)*?"""|"(?:[^"\\\n]|\\.)*"|/\*.*?\*/|//[^\n]*',
+                               re.DOTALL)
+
+
 def swift_code():
-    """The Swift code, leaving out comments."""
-    files = []
-    for directory in SWIFT_DIRECTORIES:
-        for path in (ROOT / directory).rglob('*.swift'):
-            code = re.sub(r'/\*.*?\*/', '', path.read_text(), flags=re.DOTALL)
-            files.append(re.sub(r'//[^\n]*', '', code))
-    return '\n'.join(files)
+    """The Swift code, leaving out comments. A `//` inside a string, as in a URL, isn't one."""
+    return '\n'.join(
+        STRING_OR_COMMENT.sub(lambda match: '' if match.group().startswith('/') else match.group(),
+                              path.read_text())
+        for directory in SWIFT_DIRECTORIES for path in (ROOT / directory).rglob('*.swift'))
 
 
 def failure_lists(text):

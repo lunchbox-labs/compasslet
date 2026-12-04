@@ -23,7 +23,7 @@ XCTEST_FILES = {
 
 XCTEST_IMPORT = re.compile(r'^\s*(?:@\w+\s+)*import\s+XCTest\b', re.MULTILINE)
 XCTEST_METHOD = re.compile(
-    r'^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:private|fileprivate|internal|public|final|override'
+    r'^\s*((?:@\w+(?:\([^)]*\))?\s+)*)(?:(?:private|fileprivate|internal|public|final|override'
     r'|nonisolated)\s+)*func test\w*\(', re.MULTILINE)
 ATTRIBUTES_AND_MODIFIERS = (
     r'(?:@[\w.]+(?:\([^)]*\))?\s+|(?:private|fileprivate|internal|public|open|final|nonisolated'
@@ -49,6 +49,11 @@ def app_protocols():
             for name in PROTOCOL_DECLARATION.findall(path.read_text())}
 
 
+def xctest_methods(source):
+    """XCTest methods, leaving out Swift Testing tests whose names also start with `test`."""
+    return sum('@Test' not in attributes for attributes in XCTEST_METHOD.findall(source))
+
+
 def test_files():
     return [path for path in sorted(APP_TESTS.rglob('*.swift')) if FAKES not in path.parents]
 
@@ -61,7 +66,7 @@ class AppTestConventionTests(unittest.TestCase):
                 if XCTEST_IMPORT.search(source):
                     self.assertIn(path.name, XCTEST_FILES,
                                   'Write new app tests with Swift Testing (import Testing)')
-                    self.assertLessEqual(len(XCTEST_METHOD.findall(source)), XCTEST_FILES[path.name],
+                    self.assertLessEqual(xctest_methods(source), XCTEST_FILES[path.name],
                                          'Write new app tests with Swift Testing (import Testing)')
         for name in XCTEST_FILES:
             with self.subTest(listed=name):
@@ -90,6 +95,8 @@ class AppTestConventionTests(unittest.TestCase):
             'extension C: TravelLocationSensor where T: Equatable {}',
             'enum D: Equatable {}'))
         self.assertTrue(XCTEST_IMPORT.search(source))
+        self.assertEqual(xctest_methods('\n'.join((
+            'func testA() {}', '  @MainActor func testB() {}', '  @Test("C")', '  func testC() {}'))), 2)
         self.assertEqual(dict(conformances(source)), {
             'A': {'HeadingSensor'}, 'B': {'DriveClock', 'Sendable'},
             'C': {'TravelLocationSensor'}, 'D': {'Equatable'}})

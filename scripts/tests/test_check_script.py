@@ -12,7 +12,7 @@ CI_ONLY = (
 )
 
 
-RUN = re.compile(r'^(?P<indent> *)(?:- )?run:[ \t]*(?P<value>.*)$')
+RUN = re.compile(r'^(?P<indent> *(?:- )?)run:[ \t]*(?P<value>.*)$')
 
 
 def run_values(workflow):
@@ -28,10 +28,12 @@ def run_values(workflow):
         if not value.startswith(('|', '>')):
             yield [value]
             continue
+        # The block is the lines indented past the step's keys; `- ` counts toward their column.
+        key_column = len(match.group('indent'))
         block = []
         while index < len(lines) and (
                 not lines[index].strip()
-                or len(lines[index]) - len(lines[index].lstrip()) > len(match.group('indent'))):
+                or len(lines[index]) - len(lines[index].lstrip()) > key_column):
             block.append(lines[index].strip())
             index += 1
         if value.startswith('>'):
@@ -61,8 +63,10 @@ class CheckScriptTests(unittest.TestCase):
             '      - run: one',
             '      - name: Two', '        run: |-', '          two', '', '          three',
             '      - run: >', '          four', '          five',
-            '      - run: |+', '          six', '      - uses: x'))
-        self.assertEqual(list(workflow_commands(workflow)), ['one', 'two', 'three', 'four five', 'six'])
+            '      - run: |+', '          six', '      - uses: x',
+            '      - run: |', '          seven', '        shell: bash'))
+        self.assertEqual(list(workflow_commands(workflow)),
+                         ['one', 'two', 'three', 'four five', 'six', 'seven'])
 
     def test_runs_every_command_of_the_check_workflow(self):
         script = (ROOT / 'scripts/check').read_text()

@@ -15,9 +15,11 @@ STRING_OR_COMMENT = re.compile(r'"""(?:[^\\]|\\.)*?"""|"(?:[^"\\\n]|\\.)*"|/\*.*
 
 
 def code(source):
-    """Swift source without its comments. A `//` inside a string, as in a URL, isn't a comment."""
+    """Swift source without its comments, keeping lines in place. A `//` inside a string, as in
+    a URL, isn't a comment."""
     return STRING_OR_COMMENT.sub(
-        lambda match: '' if match.group().startswith('/') else match.group(), source)
+        lambda match: '\n' * match.group().count('\n') if match.group().startswith('/')
+        else match.group(), source)
 
 
 class SourceRepositoryTests(unittest.TestCase):
@@ -27,9 +29,12 @@ class SourceRepositoryTests(unittest.TestCase):
                 name = path.relative_to(ROOT).as_posix()
                 if name == HOME:
                     continue
+                source = code(path.read_text())
+                lines = [source.count('\n', 0, match.start()) + 1
+                         for match in ADDRESS.finditer(source)]
                 with self.subTest(file=name):
-                    self.assertNotRegex(code(path.read_text()), ADDRESS,
-                                        f'Build GitHub links from SourceRepository in {HOME} instead')
+                    self.assertEqual(lines, [],
+                                     f'Build GitHub links from SourceRepository in {HOME} instead')
 
     def test_source_repository_spells_out_the_address(self):
         self.assertRegex(code((ROOT / HOME).read_text()), ADDRESS)
