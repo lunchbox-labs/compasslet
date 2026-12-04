@@ -29,23 +29,32 @@ def body_end(code, start):
     return len(code)
 
 
-def screen_views(source):
-    """Each view that sets a navigation title, credited to the innermost view or extension around
-    it; None for a title set elsewhere, such as in a view modifier."""
-    code = STRING_OR_COMMENT.sub(lambda match: ' ' * len(match.group()), source)
+def blanked(source):
+    return STRING_OR_COMMENT.sub(lambda match: ' ' * len(match.group()), source)
+
+
+def screen_views(source, view_names):
+    """Each view that sets a navigation title, credited to the innermost view, or extension of one
+    of `view_names`, around it; None for a title set elsewhere, such as in a view modifier or an
+    extension of `View`."""
+    code = blanked(source)
     views = []
-    for declaration in [*VIEW.finditer(code), *EXTENSION.finditer(code)]:
+    extensions = [match for match in EXTENSION.finditer(code) if match.group(1) in view_names]
+    for declaration in [*VIEW.finditer(code), *extensions]:
         start = code.index('{', declaration.end())
         views.append((start, body_end(code, start), declaration.group(1)))
-    for title in re.finditer(r'\.navigationTitle\(', code):
+    for title in re.finditer(r'\bnavigationTitle\(', code):
         around = [view for view in views if view[0] < title.start() < view[1]]
         yield max(around)[2] if around else None
 
 
 def screens():
     """Views that set a navigation title, which is what makes a view a screen of its own."""
-    for path in sorted((ROOT / 'App').rglob('*.swift')):
-        for view in dict.fromkeys(screen_views(path.read_text())):
+    paths = sorted((ROOT / 'App').rglob('*.swift'))
+    view_names = {match.group(1) for path in paths
+                  for match in VIEW.finditer(blanked(path.read_text()))}
+    for path in paths:
+        for view in dict.fromkeys(screen_views(path.read_text(), view_names)):
             yield path.relative_to(ROOT), view
 
 
@@ -76,10 +85,14 @@ class ScreenshotScreenTests(unittest.TestCase):
             '    var body: some View { Text("}") }', '  }',
             '  var body: some View { List { Row() }.navigationTitle("Screen") }', '}',
             'struct Other: View {', '  var body: some View { Text("x") }', '}',
-            'extension Other {', '  var content: some View { Form {}.navigationTitle("Other") }', '}',
+            'extension Other {',
+            '  var content: some View { Form {}.navigationTitle("Other") }', '}',
             'struct Titled: ViewModifier {',
-            '  func body(content: Content) -> some View { content.navigationTitle("T") }', '}'))
-        self.assertEqual(list(screen_views(source)), ['Screen', 'Other', None])
+            '  func body(content: Content) -> some View { content.navigationTitle("T") }', '}',
+            'extension View {',
+            '  func titled(_ title: String) -> some View { navigationTitle(title) }', '}'))
+        self.assertEqual(list(screen_views(source, {'Screen', 'Row', 'Other'})),
+                         ['Screen', 'Other', None, None])
 
 
 if __name__ == '__main__':

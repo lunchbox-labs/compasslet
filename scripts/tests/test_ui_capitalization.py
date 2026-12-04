@@ -31,7 +31,8 @@ NAME = re.compile(r'(\w+)\s*[,)]')
 STRING_OR_COMMENT = re.compile(r'"""(?:[^\\]|\\.)*?"""|"(?:[^"\\\n]|\\.)*"|/\*.*?\*/|//[^\n]*',
                                re.DOTALL)
 TYPE = re.compile(r'\b(?:struct|class|enum|actor|extension)\s+(?!func\b|var\b)([\w.]+)[^{;]*?\{')
-FUNCTION = re.compile(r'\b(?:func\s+\w+|init[?!]?)\s*(?:<[^>]*>)?\(((?:[^()]|\([^()]*\))*)\)[^{;]*?\{')
+FUNCTION = re.compile(
+    r'\b(?:func\s+\w+|init[?!]?)\s*(?:<[^>]*>)?\(((?:[^()]|\([^()]*\))*)\)[^{;]*?\{')
 
 # A type's `title` property or function listing a title for each case, as a menu, picker, screen
 # or tour step shows it.
@@ -116,7 +117,7 @@ def parameter_names(parameters):
 
 def property_strings(source, code, name, position):
     """The strings returned by the computed `String` property `name` used at `position`: one
-    declared in the same type, unless a parameter of that name hides it."""
+    declared in the same type or an extension of it, unless a parameter of that name hides it."""
     function = innermost(scopes(code, FUNCTION), position)
     if function and name in parameter_names(function[2]):
         return []
@@ -124,8 +125,11 @@ def property_strings(source, code, name, position):
     owner = innermost(types, position)
     if owner and owner[2] in STATUS_TITLES:
         return []
+    owner_name = owner and owner[2]
     for declaration in re.finditer(rf'\bvar {name}: String \{{', code):
-        if innermost(types, declaration.start()) == owner:
+        # The type's own body or an extension of it.
+        declared_in = innermost(types, declaration.start())
+        if (declared_in and declared_in[2]) == owner_name:
             body = declaration.end() - 1
             return [(match.start(1), match.group(1))
                     for match in LITERAL.finditer(source, body, body_end(code, body))]
@@ -193,6 +197,8 @@ class TitleCaseRuleTests(unittest.TestCase):
             '  var body: some View { Label(action, systemImage: "play") }',
             '  func row(_ action: String) -> some View { Label(action, systemImage: "x") }', '}',
             'struct Other {', '  var body: some View { Label(action, systemImage: "y") }', '}',
+            'struct Panel {', '  var body: some View { Label(caption, systemImage: "z") }', '}',
+            'extension Panel {', '  var caption: String { "panel caption" }', '}',
             'extension HeadingController.Status {', '  var title: String { "Finding north" }',
             '  var row: some View { Label(title, systemImage: "location") }', '}',
             'var title: Text { Text("tip title") }',
@@ -205,7 +211,7 @@ class TitleCaseRuleTests(unittest.TestCase):
                   for case in CASE_TITLE.finditer(match.group(3))]
         self.assertEqual(sorted(found), [
             'Minor ticks', 'Text size', 'Welcome to the app', 'done', 'end it', 'go back', 'next',
-            'open settings', 'skip', 'start it', 'tip title'])
+            'open settings', 'panel caption', 'skip', 'start it', 'tip title'])
 
 
 class UICapitalizationTests(unittest.TestCase):
