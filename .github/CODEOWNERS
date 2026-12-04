@@ -9,5 +9,4 @@
 /.swift-format @lunchbox-labs/trusted-developers
 /.gitignore @lunchbox-labs/trusted-developers
 /AGENTS.md @lunchbox-labs/trusted-developers
-/.agents/ @lunchbox-labs/trusted-developers
 /.github/CODEOWNERS @lunchbox-labs/trusted-developers
