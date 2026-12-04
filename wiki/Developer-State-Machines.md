@@ -156,25 +156,27 @@ one value: `notAsked`, `held` while a Start shortcut brings the app to the front
 the task that waits for the answer, or `asked`. `askForMotionAccess` asks only while access is
 `notDetermined` (`DeviceMotionActivitySensor.requestAuthorization` in
 `App/Driving/DeviceMotionActivitySensor.swift` reads the present moment's activity, which makes
-iOS show its prompt). When iOS answers, or the prompt closes, it sets `asked`, reads the access
-again and refreshes the running drive's motion reading, so a drive that started while the prompt
-showed, as when CarPlay connects then, reads motion at once. There is no other way to ask: a
-prompt that closed without an answer is asked again on the next launch, and the Settings app
-changes an answered one.
+iOS show its prompt). When Core Motion's query returns, it sets `asked`, reads the access again
+and refreshes the running drive's motion reading, so a drive that started while the prompt
+showed, as from the Start shortcut, reads motion at once. If the query never returns for a
+prompt closed by leaving the app, `asking` lasts for the process, which only stops asking again,
+as `asked` does. Nothing in the app asks: `phoneEnteredBackground`, which `CompassView` calls
+when the phone scene goes to the background, turns `asked` back into `notAsked` while access is
+still `notDetermined`, so the next opening asks again, and the Settings app changes an answered
+prompt.
 
 It is asked for by `requestPhoneAuthorization`, which refreshes `setupStatus` first, while
-`notAsked`, location
-  is allowed (`ready` or `preciseLocationRequired`), no drive runs and neither CarPlay nor car
-  audio shows, reading the audio route itself (`refreshCarAudio`) since its notification can be
-  missed while the app is suspended. `CompassView` calls it on each foreground activation without the welcome tour,
-  when the tour ends, and when `setupStatus` becomes `ready` or `preciseLocationRequired` while
-  the app is active and the tour isn't showing. iOS can report that location is allowed, after
-  its prompt or a change in the Settings app, either before or after the activation, so
-  whichever comes second asks, and only ever with the app active. So on first launch motion
-  follows location; an update that finds location allowed asks on first opening; location
-  refused, restricted or off leaves motion unasked until it is allowed; and a prompt that
-  closed without an answer isn't asked again on return. Opening the app in the car doesn't
-  ask.
+`notAsked`, location is allowed (`ready` or `preciseLocationRequired`), no drive runs and
+neither CarPlay nor car audio shows, reading the audio route itself (`refreshCarAudio`) since
+its notification can be missed while the app is suspended. `CompassView` calls it on each
+foreground activation without the welcome tour, when the tour ends, and when `setupStatus`
+becomes `ready` or `preciseLocationRequired` while the app is active and the tour isn't showing.
+iOS can report that location is allowed, after its prompt or a change in the Settings app,
+either before or after the activation, so whichever comes second asks, and only ever with the
+app active. So on first launch motion follows location; an update that finds location allowed
+asks on first opening; location refused, restricted or off leaves motion unasked until it is
+allowed; and a prompt that closed without an answer isn't asked again on return. Opening the app
+in the car doesn't ask.
 
 `LiveActivityShortcut.start` holds the request (`holdMotionAccessRequest`) from just before it
 brings the app to the front until it has started the Live Activity again or the user declined,
@@ -193,11 +195,12 @@ stateDiagram-v2
     NotAsked --> Held: Start shortcut brings the app to the front
     Held --> NotAsked: shortcut done
     NotAsked --> Asking: active, no tour, location allowed, no drive or car, notDetermined
-    Asking --> Asked: iOS answers, or the prompt closes
+    Asking --> Asked: the query returns
+    Asked --> NotAsked: app goes to the background, still notDetermined
 ```
 
-`asked` lasts for the process. Access can't return to `notDetermined` while the app runs except
-through a reset of the privacy settings, which iOS ends the app for. Builds before this saved a
+An answered `asked` lasts for the process. Access can't return to `notDetermined` while the app
+runs except through a reset of the privacy settings, which iOS ends the app for. Builds before this saved a
 Motion Detection choice under `motionDetection` with the Live Activity choices;
 `LiveActivityPreferences.withdrawnKeys` lists it, so the first launch saves the choices again
 without it, and access alone now decides whether a drive reads motion.
@@ -206,8 +209,9 @@ without it, and access alone now decides whether a drive reads motion.
 `TestMotionSensor` and `TestTravelSensor`: asking once location is allowed, with the answer
 arriving before or after the activation, and not again on the activations the prompts cause; a
 location answer alone; location refused or restricted, then allowed; an unanswered location
-prompt; an update with location allowed, and a motion prompt closed without an answer not asked
-again; nothing asking twice while the prompt shows; the background and the tour; a drive;
+prompt; an update with location allowed, a motion prompt closed without an answer asked again
+only after the background, and an answered or showing prompt left alone there; nothing asking
+twice while the prompt shows; the background and the tour; a drive;
 CarPlay or car audio without a drive; a Start shortcut's hold, before and after asking; and
 decided or unavailable access. `MotionDetectionTests` covers a drive that starts while the
 prompt shows. `LiveActivityShortcutTests` covers the shortcut holding the request through a

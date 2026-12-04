@@ -147,6 +147,7 @@ struct CompassView: View {
       guard scenePhase == .active else {
         compass.stop(preservingLastReading: true)
         location.stop(preservingLastReading: true)
+        if scenePhase == .background { drive.phoneEnteredBackground() }
         return
       }
       // The phone readouts don't depend on ending leftover Live Activities, so the sensors

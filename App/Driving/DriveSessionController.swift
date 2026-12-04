@@ -100,8 +100,8 @@ final class DriveSessionController {
     case held
     /// The prompt may be showing. The task ends once iOS has an answer.
     case asking(Task<Void, Never>)
-    /// Asked in this process, whatever the answer. Opening the app doesn't ask again until the
-    /// next launch.
+    /// Asked, whatever the answer. The activations the prompt itself causes don't ask again; a
+    /// return from the background while access is still undecided does (`phoneEnteredBackground`).
     case asked
   }
   /// Whether a drive reads the phone's motion activity, and what that last showed.
@@ -395,6 +395,16 @@ final class DriveSessionController {
         self.refreshMotionAccess()
         if let session = self.current { self.refreshMotion(for: session) }
       })
+  }
+
+  /// The phone app went to the background. A prompt left unanswered, as when it closed because the
+  /// app left, is asked again the next time the app is opened, since nothing in the app asks for
+  /// it. One that may still be showing is left to its answer.
+  func phoneEnteredBackground() {
+    refreshMotionAccess()
+    if case .asked = motionAccessRequest, motionAccess == .notDetermined {
+      motionAccessRequest = .notAsked
+    }
   }
 
   /// Keeps the activations a Start shortcut causes from asking for Motion & Fitness, whose prompt

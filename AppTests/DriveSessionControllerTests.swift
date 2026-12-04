@@ -2836,13 +2836,14 @@ struct MotionDetectionTests {
     await expectEnd(justAfter: left + 32 + stopAllowance)
   }
 
-  /// A drive that starts while the Motion & Fitness prompt shows, as when CarPlay connects then,
+  /// A drive that starts while the Motion & Fitness prompt shows, as from the Start shortcut,
   /// reads motion as soon as access is allowed, without waiting for a beat.
   @Test func motionAllowedWhileADriveStartsIsReadAtOnce() async {
     motion.authorization = .notDetermined
     motion.holdsPrompt = true
     await controller.phoneBecameActive()
     for _ in 0..<1000 where motion.promptsShowing == 0 { await Task.yield() }
+    #expect(motion.promptsShowing == 1)
     await controller.startLiveActivity(carWait: shortcutWait)
     #expect(!motion.isRunning)
     motion.answerPrompt()
@@ -3063,8 +3064,9 @@ struct MotionAccessRequestTests {
   }
 
   /// With location already allowed, as for someone updating the app, opening it asks for motion
-  /// once. A prompt that closes without an answer isn't asked again until the next launch.
-  @Test func openingTheAppAsksOnce() async {
+  /// once. A prompt that closes without an answer isn't asked again by the activations it causes,
+  /// but is the next time the app is opened from the background, since nothing in the app asks.
+  @Test func anUnansweredPromptIsAskedAgainOnTheNextOpening() async {
     sensor.authorization = .authorized
     motion.answer = .notDetermined
     await controller.phoneBecameActive()
@@ -3076,6 +3078,31 @@ struct MotionAccessRequestTests {
     await settle()
     #expect(motion.requests == 1)
     #expect(controller.motionAccess == .notDetermined)
+    controller.phoneEnteredBackground()
+    await controller.phoneBecameActive()
+    await controller.waitForMotionAccessRequest()
+    #expect(motion.requests == 2)
+  }
+
+  /// An answered prompt isn't asked again after the background, and one that may still be
+  /// showing when the app leaves is left to its answer.
+  @Test func theBackgroundLeavesAnAnsweredOrShowingPromptAlone() async {
+    sensor.authorization = .authorized
+    motion.holdsPrompt = true
+    await controller.phoneBecameActive()
+    await waitForTheMotionPrompt()
+    controller.phoneEnteredBackground()
+    await controller.phoneBecameActive()
+    await settle()
+    #expect(motion.requests == 1)
+    motion.answer = .denied
+    motion.answerPrompt()
+    await controller.waitForMotionAccessRequest()
+    controller.phoneEnteredBackground()
+    await controller.phoneBecameActive()
+    await settle()
+    #expect(motion.requests == 1)
+    #expect(controller.motionAccess == .denied)
   }
 
   /// An activation or location coming to be allowed while the prompt may still be showing
