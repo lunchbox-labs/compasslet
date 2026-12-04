@@ -1,14 +1,5 @@
 # Agent instructions
 
-Before working in this repository, read and follow these shared Lunchbox Labs documents:
-
-- [Common agent guidance](https://github.com/lunchbox-labs/.github/blob/main/agent-guidance/common.md)
-- [Workflow conventions](https://github.com/lunchbox-labs/.github/blob/main/agent-guidance/workflows.md)
-- [iOS app conventions](https://github.com/lunchbox-labs/.github/blob/main/agent-guidance/ios-apps.md)
-- [Agent tooling conventions](https://github.com/lunchbox-labs/.github/blob/main/agent-guidance/agent-tooling.md)
-
-Read these documents explicitly; GitHub does not automatically inherit them into this repository.
-
 ## Checks
 
 Run `bash scripts/check` from the repository root. It runs what the Check workflow runs and names
@@ -23,14 +14,6 @@ Live Activity rendering need the device checks on the
 Title case for labels and titles is checked. Keep explanations, questions, status messages and
 spoken accessibility prose in sentence case. When prose names a control, use that control's
 exact label, and keep accessible names matching visible labels.
-
-## Reviews
-
-For user-facing copy, navigation, settings, or behavior changes, delegate an independent pass to
-`user-experience-reviewer`. For accessibility, appearance/layout, location lifecycle, CarPlay, or
-Live Activity changes, also use `accessibility-platform-reviewer`. Contributor tooling and
-unrelated internal changes need neither. Give reviewers the diff, the intended user task, and any
-screenshots or test evidence.
 
 ## State machines
 
