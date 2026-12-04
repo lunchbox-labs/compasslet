@@ -138,8 +138,8 @@ enum LiveActivityShortcut {
     /// Started away from the car, so the drive ends after this many seconds unless CarPlay
     /// connects or driving starts the wait again.
     case startedWithoutCarPlay(TimeInterval)
-    /// Started away from the car by a drive that reads motion activity, which can end the drive
-    /// sooner or later than its wait.
+    /// Started away from the car with a one-minute wait by a drive that reads motion activity,
+    /// which keeps a stop in a vehicle going for `vehicleStopAllowance`, longer than the wait.
     case startedWithoutCarPlayReadingMotion
     case started
   }
@@ -193,7 +193,9 @@ enum LiveActivityShortcut {
     // Read when the run ends, since the car can come or go while it runs. A drive whose car left
     // during the run ends on Auto-Stop, which the wait would misstate.
     guard drive.isAwaitingTheCar, let wait = drive.carWaitDelay else { return .started }
-    return drive.readsMotion ? .startedWithoutCarPlayReadingMotion : .startedWithoutCarPlay(wait)
+    // Motion only lengthens a stop in a vehicle to the allowance, which a longer wait covers.
+    return drive.readsMotion && wait < DriveSessionController.vehicleStopAllowance
+      ? .startedWithoutCarPlayReadingMotion : .startedWithoutCarPlay(wait)
   }
 }
 
@@ -219,7 +221,7 @@ extension LiveActivityShortcut.StartOutcome {
         "Live Activity started. It ends soon after you stop driving unless CarPlay connects."
       }
     case .startedWithoutCarPlayReadingMotion:
-      "Live Activity started. It ends once you leave the car or stop driving for a while, unless CarPlay connects."
+      "Live Activity started. Unless CarPlay connects, it ends after a minute without driving, or 5 minutes if you’re stopped in a vehicle."
     case .started: "Live Activity started."
     }
   }

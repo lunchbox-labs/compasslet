@@ -99,10 +99,10 @@ final class DriveSessionController {
     /// activation that causes doesn't ask. Back to `notAsked` once the shortcut is done.
     case held
     /// The prompt may be showing. The task ends once iOS has an answer; `number` tells this
-    /// request from a later one.
+    /// request from a later one, as after the app left while the prompt showed.
     case asking(Task<Void, Never>, number: Int)
-    /// Asked in this process, whatever the answer. Opening the app doesn't ask again, but the
-    /// user can.
+    /// Asked, whatever the answer. The activations the prompt itself causes don't ask again; a
+    /// return from the background while access is still undecided does (`phoneEnteredBackground`).
     case asked
   }
   /// Whether a drive reads the phone's motion activity, and what that last showed.
@@ -254,9 +254,10 @@ final class DriveSessionController {
   /// How soon after Compasslet's CarPlay scene disconnects car audio stopping still counts as the
   /// same disconnect, since iOS reports the two in either order.
   static let sceneAndAudioGap: TimeInterval = 5
-  /// How long a drive runs at most once motion activity shows its owner on foot after a vehicle,
-  /// while the car doesn't show.
-  static let onFootLimit: TimeInterval = 60
+  /// How long a stop in a vehicle keeps going, at most, once motion activity shows its owner on
+  /// foot, so a vehicle showing again can correct a wrong reading of walking. It only lengthens a
+  /// drive: the absence's own limit still applies when it ends later.
+  static let onFootGrace: TimeInterval = 60
   /// How long a reading shows travel before it counts as old.
   static let readingLifetime = CompassSample.travelLifetime
   /// How long a drive runs at most.
@@ -384,12 +385,11 @@ final class DriveSessionController {
     refreshSetupStatus()
   }
 
-  /// Asks for Motion & Fitness access because the user chose to, or after location was decided,
-  /// while access is undecided and no prompt for it may be showing.
-  func askForMotionAccess() {
+  /// Asks for Motion & Fitness access, once location is allowed, while access is undecided. A
+  /// drive that starts while the prompt shows reads motion as soon as access is allowed.
+  private func askForMotionAccess() {
     refreshMotionAccess()
     guard let motionSensor, motionAccess == .notDetermined else { return }
-    if case .asking = motionAccessRequest { return }
     motionAccessRequests += 1
     let number = motionAccessRequests
     let task = Task { [weak self] in
@@ -399,18 +399,24 @@ final class DriveSessionController {
     motionAccessRequest = .asking(task, number: number)
   }
 
-  /// iOS has answered request `number`, or its prompt closed.
+  /// Core Motion's query for request `number` returned. A later request, after the app left while
+  /// this one's prompt showed, stays as it is.
   private func motionAccessAnswered(_ number: Int) {
     if case .asking(_, number: number) = motionAccessRequest { motionAccessRequest = .asked }
     refreshMotionAccess()
     if let session = current { refreshMotion(for: session) }
   }
 
-  /// The phone app went to the background. A prompt closed by leaving the app may never get an
-  /// answer, so the request counts as made: opening the app doesn't ask again, but Allow in
-  /// Settings can.
+  /// The phone app went to the background. While access is still undecided, the next opening asks
+  /// again, since nothing in the app asks for it: after a prompt left unanswered, or while one may
+  /// still be showing, whose query may not return once the app has left.
   func phoneEnteredBackground() {
-    if case .asking = motionAccessRequest { motionAccessRequest = .asked }
+    refreshMotionAccess()
+    guard motionAccess == .notDetermined else { return }
+    switch motionAccessRequest {
+    case .asked, .asking: motionAccessRequest = .notAsked
+    case .notAsked, .held: break
+    }
   }
 
   /// Keeps the activations a Start shortcut causes from asking for Motion & Fitness, whose prompt
@@ -785,7 +791,8 @@ final class DriveSessionController {
 
   /// Takes what motion activity shows, for a drive that reads it. A vehicle coming to show is a
   /// sign of the car, so the car's absence counts from then; a vehicle that stops or moves on, or
-  /// being on foot, changes when the absence ends (`carAbsence`) without changing when it began.
+  /// being on foot, can change when the absence ends (`carAbsence`) without changing when it
+  /// began.
   private func setMotion(_ motion: VehicleMotion, for session: DriveSession) {
     let previous = session.motion
     guard session.readsMotion, motion != previous else { return }
@@ -793,7 +800,8 @@ final class DriveSessionController {
     if motion.isInVehicle, !previous.isInVehicle {
       countCarAbsenceFromNow(for: session, drivingShows: false)
     }
-    // Being on foot can bring the end earlier than the timer already set.
+    // Leaving the vehicle ends its stop allowance, which can bring the end earlier than the timer
+    // already set, though never sooner than the absence's own limit.
     if session === current { armDeadline(for: session) }
   }
 
@@ -853,12 +861,13 @@ final class DriveSessionController {
   /// showing; one whose Live Activity was dismissed or couldn't start shows nothing once the car
   /// has gone, so it ends after the standard minute whatever auto-stop is set to.
   ///
-  /// Motion activity, while it is read, changes an absence that has a limit. In a vehicle, an
-  /// absence that is a guess, because the car was awaited or only its audio stopped, gets at least
+  /// Motion activity, while it is read, can only lengthen an absence that has a limit, so a drive
+  /// never ends sooner than the chosen Auto-Stop time or Wait Time. In a vehicle, an absence that
+  /// is a guess, because the car was awaited or only its audio stopped, gets at least
   /// `vehicleStopAllowance`, since a stop at a light shouldn't end the drive. One that Compasslet's
-  /// CarPlay scene showed by disconnecting keeps its limit. On foot after a vehicle, the
-  /// drive gets at most `onFootLimit` from when its owner left, or from the latest sign of the car
-  /// after that, and never ends later than it would have in the vehicle.
+  /// CarPlay scene showed by disconnecting keeps its limit. On foot, the vehicle has gone, and so
+  /// has its allowance: the drive ends at the absence's own limit, as without motion, or after
+  /// `onFootGrace` from when its owner left, within what the vehicle had, if that is later.
   private func carAbsence(of session: DriveSession) -> (since: Date, limit: TimeInterval)? {
     let absence: (since: Date, limit: TimeInterval)
     let isCertain: Bool
@@ -880,17 +889,15 @@ final class DriveSessionController {
       isCertain
       ? absence : (since: absence.since, limit: max(absence.limit, Self.vehicleStopAllowance))
     switch session.motion {
-    case .unknown:
-      return absence
-    case .inVehicle:
-      return inVehicle
+    case .unknown: return absence
+    case .inVehicle: return inVehicle
     case .onFoot(let since):
-      // On foot follows being in a vehicle, so the drive had the vehicle's time until then.
-      let onFoot = (since: max(absence.since, since), limit: min(absence.limit, Self.onFootLimit))
-      let endsLater =
-        onFoot.since.addingTimeInterval(onFoot.limit)
-        > inVehicle.since.addingTimeInterval(inVehicle.limit)
-      return endsLater ? inVehicle : onFoot
+      let leftAt = max(absence.since, since)
+      let graceEnd = min(
+        leftAt.addingTimeInterval(Self.onFootGrace),
+        inVehicle.since.addingTimeInterval(inVehicle.limit))
+      guard graceEnd > absence.since.addingTimeInterval(absence.limit) else { return absence }
+      return (since: leftAt, limit: graceEnd.timeIntervalSince(leftAt))
     }
   }
 

@@ -2409,7 +2409,7 @@ struct MotionDetectionTests {
   private let shortcutWait = DriveSessionController.shortcutCarWait
   private let minute = DriveSessionController.carPlayAbsenceLimit
   private let stopAllowance = DriveSessionController.vehicleStopAllowance
-  private let onFootLimit = DriveSessionController.onFootLimit
+  private let onFootGrace = DriveSessionController.onFootGrace
 
   private let driving = MotionActivityReading(automotive: true)
   private let stoppedAtALight = MotionActivityReading(stationary: true, automotive: true)
@@ -2655,8 +2655,9 @@ struct MotionDetectionTests {
     await expectEnd(justAfter: start + shortcutWait)
   }
 
-  /// Walking after a vehicle is leaving it, so the drive ends a minute later, long before its wait.
-  @Test func walkingAwayEndsTheDriveAMinuteLater() async {
+  /// Walking away after a vehicle leaves the wait as it is: motion never ends a drive sooner than
+  /// the time chosen for it, counted from the last sign of the car.
+  @Test func walkingAwayLeavesTheWaitAsItIs() async {
     let start = clock.now
     await controller.startLiveActivity(carWait: shortcutWait)
     motion.send(driving)
@@ -2665,30 +2666,54 @@ struct MotionDetectionTests {
       clock.run(until: clock.now + 1)
       sensor.receive?(reading())
     }
+    let drove = clock.now
     motion.send(stoppedAtALight)
     clock.run(until: clock.now + 30)
     motion.send(walking)
-    let leftTheCar = clock.now
     #expect(controller.isAwaitingTheCar)
-    await expectEnd(justAfter: leftTheCar + onFootLimit)
+    clock.run(until: drove + 2 * 60)
+    #expect(controller.isDriving)
+    await expectEnd(justAfter: drove + shortcutWait)
     #expect(!motion.isRunning)
   }
 
-  /// Walking away during a stop that has outlasted Auto-Stop, as the allowance lets it, still
-  /// gets its minute, in which a vehicle showing again can correct a wrong reading. Late in the
-  /// allowance, the drive ends when the allowance does.
-  @Test(arguments: [3.0, 4.5])
-  func walkingDuringTheStopAllowanceGetsAMinuteWithinIt(minutesStopped: Double) async {
+  /// Walking away during a stop that has outlasted a one-minute Auto-Stop, as the allowance lets
+  /// it, gets a minute in which a vehicle showing again can correct a wrong reading, within the
+  /// allowance. A longer Auto-Stop leaves the rest of its time as it is, since walking never ends a
+  /// drive sooner than that.
+  @Test(arguments: [
+    (3.0, LiveActivityAutoStop.oneMinute, 4.0), (4.5, .oneMinute, 5.0),
+    (3.0, .fifteenMinutes, 15.0),
+  ])
+  func walkingDuringTheStopAllowanceGetsAMinuteOrAutoStop(
+    minutesStopped: Double, autoStop: LiveActivityAutoStop, minutesToTheEnd: Double
+  ) async {
+    choices.autoStop = autoStop
     let left = await startThenLoseCarAudio()
     motion.send(stoppedAtALight)
     clock.run(until: left + minutesStopped * 60)
     motion.send(walking)
     #expect(controller.isDriving)
-    await expectEnd(justAfter: min(clock.now + onFootLimit, left + stopAllowance))
+    await expectEnd(justAfter: left + minutesToTheEnd * 60)
   }
 
-  /// On foot can only bring the end earlier. Walking that starts late in Auto-Stop's minute, after
-  /// a disconnect the CarPlay scene saw, leaves that minute as it was.
+  /// A vehicle showing within the minute after walking corrects a wrong reading of walking: the
+  /// drive is in the vehicle again, with the allowance counted from then.
+  @Test func aVehicleWithinTheMinuteAfterWalkingKeepsTheDrive() async {
+    let left = await startThenLoseCarAudio()
+    motion.send(stoppedAtALight)
+    clock.run(until: left + 3 * 60)
+    motion.send(walking)
+    clock.run(until: left + 3 * 60 + 40)
+    motion.send(stoppedAtALight)
+    let backIn = clock.now
+    clock.run(until: left + 3 * 60 + onFootGrace + 1)
+    #expect(controller.isDriving)
+    await expectEnd(justAfter: backIn + stopAllowance)
+  }
+
+  /// Walking that starts late in Auto-Stop's minute, after a disconnect the CarPlay scene saw,
+  /// leaves that minute as it was.
   @Test func walkingLateInAutoStopDoesNotExtendIt() async {
     await controller.carPlayActivated()
     motion.send(driving)
@@ -2711,24 +2736,25 @@ struct MotionDetectionTests {
     activity: MotionActivityReading
   ) async {
     let start = clock.now
-    await controller.startLiveActivity(carWait: shortcutWait)
+    await controller.startLiveActivity(carWait: 60)
     motion.send(driving)
-    clock.run(until: start + 60)
+    clock.run(until: start + 30)
     motion.send(activity)
-    clock.run(until: start + 60 + onFootLimit + 1)
+    // A sure reading of walking would have ended it a minute after leaving.
+    clock.run(until: start + 30 + onFootGrace + 1)
     #expect(controller.isDriving)
-    await expectEnd(justAfter: start + shortcutWait)
+    await expectEnd(justAfter: start + stopAllowance)
   }
 
   /// Walking to the car before any vehicle has shown isn't leaving it, as when wireless CarPlay
   /// connects on the way to the car.
   @Test func walkingBeforeAVehicleShowsLeavesTheWaitAsItIs() async {
     let start = clock.now
-    await controller.startLiveActivity(carWait: shortcutWait)
+    await controller.startLiveActivity(carWait: 60)
+    clock.run(until: start + 50)
+    // On foot, this would get a minute from now.
     motion.send(walking)
-    clock.run(until: start + 5 * 60)
-    motion.send(walking)
-    await expectEnd(justAfter: start + shortcutWait)
+    await expectEnd(justAfter: start + 60)
   }
 
   /// Getting back in, or a vehicle showing again after a wrong reading of walking, counts the
@@ -2741,27 +2767,24 @@ struct MotionDetectionTests {
     clock.run(until: clock.now + 30)
     motion.send(stoppedAtALight)
     let backIn = clock.now
-    clock.run(until: backIn + onFootLimit + 1)
+    clock.run(until: backIn + 2 * 60 + 1)
     #expect(controller.isDriving)
     await expectEnd(justAfter: backIn + shortcutWait)
   }
 
-  /// Driving speed while motion says on foot shows that the reading of walking was wrong, or that
-  /// its owner got back in and drove on, so the drive is no longer on foot: a stop after it gets
-  /// the wait again, and walking takes a vehicle showing first.
-  @Test func drivingSpeedEndsBeingOnFoot() async {
-    await controller.startLiveActivity(carWait: shortcutWait)
+  /// A clock corrected backwards while on foot counts the minute from the clock's new time.
+  @Test func aClockSetBackWhileOnFootCountsTheMinuteFromThen() async {
+    let start = clock.now
+    await controller.startLiveActivity(carWait: 60)
     motion.send(driving)
-    clock.run(until: clock.now + 10 * 60)
+    clock.run(until: start + 2 * 60)
     motion.send(walking)
-    let walked = clock.now
-    clock.run(until: walked + 50)
-    readings()
-    let drove = clock.now
-    clock.run(until: drove + onFootLimit + 1)
+    clock.now -= 10
+    let setBack = clock.now
+    sensor.receive?(reading(speed: 0))
+    clock.fireDue()
     #expect(controller.isDriving)
-    motion.send(walking)
-    await expectEnd(justAfter: drove + shortcutWait)
+    await expectEnd(justAfter: setBack + onFootGrace)
   }
 
   /// With Auto-Stop at Never nothing ends the drive for the car's absence, on foot or not.
@@ -2784,7 +2807,7 @@ struct MotionDetectionTests {
     clock.run(until: clock.now + 30 * 60)
     #expect(controller.isDriving)
     setCarAudio(false)
-    await expectEnd(justAfter: clock.now + onFootLimit)
+    await expectEnd(justAfter: clock.now + minute)
   }
 
   /// Losing access during a drive, where the process survives it, stops reading motion at the
@@ -2813,13 +2836,17 @@ struct MotionDetectionTests {
     await expectEnd(justAfter: left + 32 + stopAllowance)
   }
 
-  /// Access granted from Compasslet's Settings during a drive starts reading motion as soon as
-  /// the prompt is answered, without waiting for a beat.
-  @Test func motionAllowedFromSettingsDuringADriveIsReadAtOnce() async {
+  /// A drive that starts while the Motion & Fitness prompt shows, as from the Start shortcut,
+  /// reads motion as soon as access is allowed, without waiting for a beat.
+  @Test func motionAllowedWhileADriveStartsIsReadAtOnce() async {
     motion.authorization = .notDetermined
+    motion.holdsPrompt = true
+    await controller.phoneBecameActive()
+    for _ in 0..<1000 where motion.promptsShowing == 0 { await Task.yield() }
+    #expect(motion.promptsShowing == 1)
     await controller.startLiveActivity(carWait: shortcutWait)
     #expect(!motion.isRunning)
-    controller.askForMotionAccess()
+    motion.answerPrompt()
     await controller.waitForMotionAccessRequest()
     #expect(motion.isRunning)
     #expect(controller.motionAccess == .authorized)
@@ -2853,20 +2880,6 @@ struct MotionDetectionTests {
     await expectEnd(justAfter: clock.now + minute)
   }
 
-  /// A clock corrected backwards while on foot counts the minute from the clock's new time.
-  @Test func aClockSetBackWhileOnFootCountsTheMinuteFromThen() async {
-    await controller.startLiveActivity(carWait: shortcutWait)
-    motion.send(driving)
-    clock.run(until: clock.now + 5 * 60)
-    motion.send(walking)
-    clock.now -= 10
-    let setBack = clock.now
-    sensor.receive?(reading(speed: 0))
-    clock.fireDue()
-    #expect(controller.isDriving)
-    await expectEnd(justAfter: setBack + onFootLimit)
-  }
-
   /// A vehicle showing after the wait has passed, before the timer that ends the drive has run,
   /// ends the drive as that timer would have.
   @Test func aVehicleShowingAfterTheWaitHasPassedEndsTheDrive() async {
@@ -2877,9 +2890,10 @@ struct MotionDetectionTests {
     #expect(!motion.isRunning)
   }
 
-  /// The Start shortcut states the wait of a drive only when motion can't change when it ends.
+  /// The Start shortcut doesn't state a one-minute wait for a drive that reads motion, which keeps
+  /// a stop in a vehicle going for longer.
   @Test(arguments: [false, true])
-  func theStartShortcutStatesTheWaitOnlyWithoutMotion(readsMotion: Bool) async {
+  func theStartShortcutGivesBothTimesForAOneMinuteWaitWithMotion(readsMotion: Bool) async {
     if !readsMotion { motion.authorization = .denied }
     let controller = controller
     let shortcut = Task {
@@ -2902,7 +2916,7 @@ struct MotionDetectionTests {
     motion.send(driving)
     let receive = motion.receive
     motion.send(walking)
-    clock.run(until: clock.now + onFootLimit + 0.1)
+    clock.run(until: clock.now + shortcutWait + 0.1)
     #expect(!controller.isDriving)
     await controller.waitForPendingOperations()
 
@@ -2910,14 +2924,13 @@ struct MotionDetectionTests {
     let start = clock.now
     await controller.startLiveActivity(carWait: 60)
     receive?(driving)
-    motion.send(walking)
     await expectEnd(justAfter: start + 60)
   }
 }
 
 /// Motion & Fitness is a permission, asked for on opening the app as location is: once location
-/// is allowed, so on first launch the two prompts come one after the other, and again from
-/// Settings. `requestPhoneAuthorization(isForeground:)` is what the compass screen calls on each
+/// is allowed, so on first launch the two prompts come one after the other.
+/// `requestPhoneAuthorization(isForeground:)` is what the compass screen calls on each
 /// activation, when the tour ends and when location comes to be allowed. Each check of what was
 /// asked follows `waitForMotionAccessRequest()` or `settle()`, since asking runs in a task.
 @Suite @MainActor
@@ -3051,8 +3064,9 @@ struct MotionAccessRequestTests {
   }
 
   /// With location already allowed, as for someone updating the app, opening it asks for motion
-  /// once. A prompt that closes without an answer isn't asked again on return, but Settings asks.
-  @Test func openingTheAppAsksOnceAndSettingsAsksAgain() async {
+  /// once. A prompt that closes without an answer isn't asked again by the activations it causes,
+  /// but is the next time the app is opened from the background, since nothing in the app asks.
+  @Test func anUnansweredPromptIsAskedAgainOnTheNextOpening() async {
     sensor.authorization = .authorized
     motion.answer = .notDetermined
     await controller.phoneBecameActive()
@@ -3060,27 +3074,59 @@ struct MotionAccessRequestTests {
     #expect(sensor.requests == 0)
     #expect(motion.requests == 1)
     await controller.phoneBecameActive()
-    await controller.waitForMotionAccessRequest()
-    #expect(motion.requests == 1)
-    motion.answer = .denied
-    controller.askForMotionAccess()
-    await controller.waitForMotionAccessRequest()
-    #expect(motion.requests == 2)
-    #expect(controller.motionAccess == .denied)
-    // Decided access isn't asked for; the Settings app changes it.
-    controller.askForMotionAccess()
+    controller.requestPhoneAuthorization(isForeground: true)
     await settle()
+    #expect(motion.requests == 1)
+    #expect(controller.motionAccess == .notDetermined)
+    controller.phoneEnteredBackground()
+    await controller.phoneBecameActive()
+    await controller.waitForMotionAccessRequest()
     #expect(motion.requests == 2)
   }
 
-  /// Asking again while the prompt may still be showing, from Settings, an activation or
-  /// location coming to be allowed, doesn't ask twice.
+  /// An answered prompt isn't asked again after the background.
+  @Test func theBackgroundLeavesAnAnsweredPromptAlone() async {
+    sensor.authorization = .authorized
+    motion.answer = .denied
+    await controller.phoneBecameActive()
+    await controller.waitForMotionAccessRequest()
+    controller.phoneEnteredBackground()
+    await controller.phoneBecameActive()
+    await settle()
+    #expect(motion.requests == 1)
+    #expect(controller.motionAccess == .denied)
+  }
+
+  /// Leaving the app while the prompt shows asks again on return, since its query may not return
+  /// once the app has left. A late answer to the first request doesn't end the second.
+  @Test func leavingTheAppWhileThePromptShowsAsksAgainOnReturn() async {
+    sensor.authorization = .authorized
+    motion.holdsPrompt = true
+    await controller.phoneBecameActive()
+    await waitForTheMotionPrompt()
+    controller.phoneEnteredBackground()
+    await controller.phoneBecameActive()
+    await settle()
+    #expect(motion.requests == 2)
+    motion.answer = .notDetermined
+    motion.answerOldestPrompt()
+    await settle()
+    controller.requestPhoneAuthorization(isForeground: true)
+    await settle()
+    #expect(motion.requests == 2)
+    motion.answer = .authorized
+    motion.answerPrompt()
+    await controller.waitForMotionAccessRequest()
+    #expect(controller.motionAccess == .authorized)
+  }
+
+  /// An activation or location coming to be allowed while the prompt may still be showing
+  /// doesn't ask twice.
   @Test func nothingAsksAgainWhileThePromptShows() async {
     sensor.authorization = .authorized
     motion.holdsPrompt = true
     await controller.phoneBecameActive()
     await waitForTheMotionPrompt()
-    controller.askForMotionAccess()
     await controller.phoneBecameActive()
     controller.requestPhoneAuthorization(isForeground: true)
     await settle()
@@ -3090,39 +3136,6 @@ struct MotionAccessRequestTests {
     await controller.waitForMotionAccessRequest()
     #expect(controller.motionAccess == .authorized)
     #expect(motion.requests == 1)
-  }
-
-  /// A prompt closed by leaving the app may never be answered. Returning doesn't ask again, but
-  /// Settings can, and the late answer to the first request doesn't end the second.
-  @Test func leavingTheAppLetsSettingsAskAgain() async {
-    sensor.authorization = .authorized
-    motion.holdsPrompt = true
-    await controller.phoneBecameActive()
-    await waitForTheMotionPrompt()
-    controller.phoneEnteredBackground()
-    await controller.phoneBecameActive()
-    await settle()
-    #expect(motion.requests == 1)
-    controller.askForMotionAccess()
-    await settle()
-    #expect(motion.requests == 2)
-    // The first request's late answer leaves the second asking, so Settings doesn't ask a third
-    // time while its prompt may show.
-    motion.answer = .notDetermined
-    motion.answerOldestPrompt()
-    await settle()
-    controller.askForMotionAccess()
-    await settle()
-    #expect(motion.requests == 2)
-    motion.answer = .authorized
-    motion.answerPrompt()
-    await controller.waitForMotionAccessRequest()
-    #expect(controller.motionAccess == .authorized)
-    // Going to the background with no prompt showing changes nothing.
-    controller.phoneEnteredBackground()
-    await controller.phoneBecameActive()
-    await settle()
-    #expect(motion.requests == 2)
   }
 
   /// Nothing is asked for in the background or during the welcome tour. Once the tour ends in
@@ -3218,8 +3231,7 @@ struct MotionAccessRequestTests {
     motion.authorization = .notDetermined
     motion.isAvailable = false
     await controller.phoneBecameActive()
-    controller.askForMotionAccess()
-    await controller.waitForMotionAccessRequest()
+    controller.requestPhoneAuthorization(isForeground: true)
     await settle()
     #expect(controller.motionAccess == nil)
     #expect(motion.requests == 0)

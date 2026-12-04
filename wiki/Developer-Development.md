@@ -35,11 +35,12 @@ and check whether the Live Activity survives a standstill and a crawl under 10 m
 that each last longer than the Auto-Stop time. On a fresh install, confirm that the
 Motion & Fitness prompt shows right after the location prompt is allowed, and on an
 update with location already allowed, on first opening; that a Start shortcut bringing
-Compasslet to the front doesn't show it; and that after closing it by leaving the app,
-Allow beside Motion & Fitness in Settings still asks. Then, with access allowed, confirm
+Compasslet to the front doesn't show it; and that after leaving the app while it shows,
+returning asks again without putting up a second prompt over the first. Then, with access allowed, confirm
 that the Live Activity survives a stop of a few
-minutes after audio stops, that it ends about a minute after walking away from the
-parked car and not while walking to the car, and note how long iOS takes to report
+minutes after audio stops, that after walking away from the parked car it ends once
+Auto-Stop's time has passed, or about a minute after walking if the stop had already run
+past it, and not while walking to the car, and note how long iOS takes to report
 each change, whether it reports walking or cycling at any time in the moving car,
 whether it reports standing still once parked before you get out, how soon it reports
 the vehicle moving again when traffic creeps on, what confidence its walking readings

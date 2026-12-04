@@ -91,10 +91,11 @@ LARGER_TEXT = (COMPASS_WITH_LIVE_ACTIVITY_BUTTON, LIVE_ACTIVITY_TIP, *TOUR, "set
                "settings-motion-undecided",
                "compass-location-denied")
 CONTRAST = (COMPASS_WITH_LIVE_ACTIVITY_BUTTON, LIVE_ACTIVITY_TIP, "compass-settings-sheet",
-            "settings")
+            "settings", "settings-motion-denied", "settings-location-undecided")
 DARK_INTERFACE = (*TOUR, "compass", COMPASS_WITH_LIVE_ACTIVITY_BUTTON, LIVE_ACTIVITY_TIP,
                   "compass-location-denied", "compass-settings-sheet", "settings",
-                  "settings-bottom", "settings-diagnostics-export",
+                  "settings-bottom", "settings-diagnostics-export", "settings-motion-denied",
+                  "settings-location-undecided",
                   "settings-live-activity-auto-stop-info", "live-activity")
 
 SMALL_PHONE = "iPhone SE (3rd generation)"

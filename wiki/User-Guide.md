@@ -57,37 +57,42 @@ Compasslet can't tell a car from a train, a bus or a bicycle by speed, so the Li
 Activity keeps running on those too. Tap or run End Live Activity to end it. Driving doesn't
 start a Live Activity, and it doesn't keep one you dismissed.
 
-With [Motion & Fitness access](#motion-activity), Compasslet can tell a stop at a light from
-walking away from the car.
+With [Motion & Fitness access](#motion-activity), Compasslet can keep the Live Activity running
+through a stop in the car.
 
 ### Motion Activity
 
 Compasslet asks for Motion & Fitness access when you open it, once you've allowed location,
 while CarPlay isn't connected and the Live Activity isn't running. With it, Compasslet reads
-your iPhone's motion activity while the Live Activity runs, so it can tell a stop at a light
-from walking away from the car. When it can't find CarPlay:
+your iPhone's motion activity while the Live Activity runs, so it can tell a stop in the car
+from leaving it. Motion never ends the Live Activity sooner than the Wait Time or Auto-Stop time
+you chose. When it can't find CarPlay:
 
-- Once you walk away from the car, the Live Activity ends about a minute later, whatever the
-  Wait Time or Auto-Stop is set to. Auto-Stop at Never still keeps it running after CarPlay
-  disconnects.
 - While you're in a vehicle, if you haven't opened Compasslet on CarPlay during the drive, the
   Live Activity keeps running for at least 5 minutes at a stop, or for the Wait Time or
   Auto-Stop time if that is longer. Compasslet keeps using your location until it ends. Slow
   traffic that still moves faster than a walk counts as driving.
-- The Start Live Activity shortcut says that the Live Activity ends once you leave the car or
-  stop driving for a while, in place of the Wait Time.
+- Once you walk away from the car, those 5 minutes no longer apply, and the Live Activity ends
+  when the Wait Time or Auto-Stop time does, counted from when you stopped driving. If a stop
+  has already run past that time, it ends about a minute after you walk away, so a wrong
+  reading of walking can be corrected.
+
+With a Wait Time of 1 minute, the Start Live Activity shortcut says that, unless CarPlay
+connects, the Live Activity ends after a minute without driving, or 5 minutes if you're stopped
+in a vehicle.
 
 iOS can take a little while to notice that you've stopped or started walking, and it reads a
 train or a bus as a vehicle too. It has to be sure that you're walking, so if you leave the car
-another way, as in a wheelchair, or it isn't sure, the times in the second point apply, as for a
+another way, as in a wheelchair, or it isn't sure, the times in the first point apply, as for a
 stop. When motion shows nothing clear, the Wait Time and Auto-Stop time apply as described
 above.
 
-Compasslet's Settings › Permissions shows whether Compasslet has Motion & Fitness access. If
-you haven't answered the prompt, tap Allow beside Motion & Fitness to ask again; if access is
-off, Open Settings takes you to the Settings app. Until you allow it, the Wait Time and Auto-Stop time
-apply as described above. Access can be off for Compasslet or, under Privacy & Security ›
-Motion & Fitness in the Settings app, for the whole iPhone. Motion activity isn't saved.
+Compasslet's Settings › Permissions shows whether Compasslet has Motion & Fitness access. If you
+haven't answered the prompt, Compasslet asks again the next time you open it away from the car.
+Until you allow it, the Wait Time and Auto-Stop time apply as described above. Access can be off
+for Compasslet or, under Privacy & Security › Motion & Fitness in the Settings app, for the
+whole iPhone. Motion activity isn't saved. To turn location or Motion & Fitness on or off, tap
+Open Settings to Change Permissions there.
 
 ### Live Activity Settings
 
@@ -104,9 +109,8 @@ In Compasslet's Settings › Live Activity:
   CarPlay disconnects whatever Auto-Stop is set to, and a Live Activity started from Shortcuts
   or Siri away from the car still ends after the Start Live Activity action's Wait Time passes
   without driving unless CarPlay connects. The same goes for a Live Activity started again away
-  from the car from Shortcuts or Siri. With Motion & Fitness access, motion activity also
-  changes when it ends, whatever Auto-Stop is set to except Never. See
-  [Motion Activity](#motion-activity).
+  from the car from Shortcuts or Siri. With Motion & Fitness access, a stop in the car can keep
+  it running longer than Auto-Stop, but never shorter. See [Motion Activity](#motion-activity).
 
 ### Start Live Activity Wait Time
 
