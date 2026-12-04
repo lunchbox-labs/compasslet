@@ -24,7 +24,7 @@ class SemanticColorTests(unittest.TestCase):
                     count = len(COMPONENT_COLOR.findall(path.read_text()))
                     self.assertLessEqual(
                         count, ALLOWED.get(name, 0),
-                        'Use a semantic system colour or an asset catalog colour (DESIGN.md)')
+                        'Use a semantic system colour or an asset catalog colour')
 
     def test_listed_files_still_need_their_exception(self):
         for name, allowed in ALLOWED.items():

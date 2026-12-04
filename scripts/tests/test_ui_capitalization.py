@@ -79,7 +79,7 @@ class UICapitalizationTests(unittest.TestCase):
             found += 1
             with self.subTest(location=location, label=text):
                 self.assertEqual(title_case_problems(text), [],
-                                 'Use title case for headings and control labels (AGENTS.md)')
+                                 'Use title case for headings and control labels')
         self.assertGreater(found, 20)
 
 
