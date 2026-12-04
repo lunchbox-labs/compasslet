@@ -1,4 +1,4 @@
-"""Control labels, navigation titles and section headings use title case."""
+"""Control labels, navigation titles and section headings use title case; questions don't."""
 import re
 import unittest
 from pathlib import Path
@@ -12,32 +12,54 @@ LABEL_PREFIXES = (
     r'\b(?:Button|DisclosureGroup|Label|LabeledContent|Menu|NavigationLink|Picker|Section|Stepper'
     r'|Toggle|alert|navigationTitle)\(\s*',
     r'\baccessibilityAction\(named:\s*',
+    # A section's header and a control's label given as views.
+    r'\b(?:header|label):\s*\{\s*(?:Text|Label)\(\s*',
     # Shortcut actions, their parameters and CarPlay templates.
     r'\btitle: LocalizedStringResource \{\s*',
-    r'\btitle:\s*',
+    r'\b(?:short)?[tT]itle:\s*',
 )
 LABEL = re.compile(r'(?:' + '|'.join(LABEL_PREFIXES) + r')"((?:[^"\\]|\\.)*)"')
 
+# A type's `title` property listing a title for each case, as a menu, picker or screen shows it.
+TITLE_PROPERTY = re.compile(
+    r'^(?:[\w ]*?)(?:extension|enum|struct) ([\w.]+)[^{\n]*\{(?:(?!^\S).)*?'
+    r'\n(\s*)(?:\w+ )*var title: String \{\s*switch self \{(.*?)\n\2\}',
+    re.MULTILINE | re.DOTALL)
+CASE_TITLE = re.compile(r'case [^:\n]+:\s*"((?:[^"\\]|\\.)*)"')
+# Types whose title is a status message, which stays in sentence case.
+STATUS_TITLES = frozenset(('HeadingController.Status',))
+
 # Articles, coordinating conjunctions and short prepositions stay lowercase unless first or last.
-MINOR_WORDS = frozenset(
-    'a an the and but or nor for so yet as at by in of off on per to up via vs'.split())
+MINOR_WORDS = frozenset('a an the and but or nor for so yet as at by of per to via vs'.split())
+# Short words that are prepositions in “Speed in Knots” but part of the verb in “Turn On”.
+PARTICLES = frozenset('in on off up out down over'.split())
 # Product names keep their own casing.
-PRODUCT_NAMES = frozenset(('iPhone', 'iPad', 'iOS', 'CarPlay', 'VoiceOver', 'watchOS'))
+PRODUCT_NAMES = frozenset((
+    'iPhone', 'iPad', 'iOS', 'iCloud', 'macOS', 'watchOS', 'CarPlay', 'VoiceOver', 'AirPods'))
 
 
 def title_case_problems(label):
-    words = [word.strip('“”"‘’()…,.:') for word in label.split()]
+    """What breaks title case in a label. A question is a sentence, so it has none."""
+    if label.rstrip('”"’').endswith('?'):
+        return []
+    words = [word.strip('“”"‘’()…,.:!') for word in label.split()]
     words = [word for word in words if word]
     problems = []
     for index, word in enumerate(words):
-        if word in PRODUCT_NAMES or not word[0].isalpha():
+        # Product names, numbers and units such as “km/h” keep their own form.
+        if word in PRODUCT_NAMES or not word[0].isalpha() or re.search(r'[\d/]', word):
             continue
-        edge = index in (0, len(words) - 1)
-        for part in word.split('-'):
+        parts = word.split('-')
+        for position, part in enumerate(parts):
             if not part or not part[0].isalpha():
                 continue
-            if part.lower() in MINOR_WORDS and not edge:
-                if part != part.lower():
+            edge = (index == 0 and position == 0) or (
+                index == len(words) - 1 and position == len(parts) - 1)
+            lower = part.lower()
+            if lower in PARTICLES and not edge:
+                continue
+            if lower in MINOR_WORDS and not edge:
+                if part != lower:
                     problems.append(f'“{part}” should be lowercase')
             elif part[0].islower():
                 problems.append(f'“{part}” should start with a capital')
@@ -48,12 +70,18 @@ def labels():
     for directory in SOURCE_DIRECTORIES:
         for path in sorted((ROOT / directory).rglob('*.swift')):
             source = path.read_text()
-            for match in LABEL.finditer(source):
-                text = match.group(1)
-                # Interpolated labels are built from values checked where they're defined.
+            found = [(match.start(1), match.group(1)) for match in LABEL.finditer(source)]
+            for match in TITLE_PROPERTY.finditer(source):
+                if match.group(1) in STATUS_TITLES:
+                    continue
+                offset = match.start(3)
+                found += [(offset + case.start(1), case.group(1))
+                          for case in CASE_TITLE.finditer(match.group(3))]
+            for start, text in found:
+                # A label built at run time, such as a count, isn't checked here.
                 if '\\(' in text:
                     continue
-                line = source.count('\n', 0, match.start()) + 1
+                line = source.count('\n', 0, start) + 1
                 yield f'{path.relative_to(ROOT)}:{line}', text
 
 
@@ -61,7 +89,9 @@ class TitleCaseRuleTests(unittest.TestCase):
     def test_examples_from_the_guidance(self):
         for label in ('Custom Text Size', 'Minor Ticks per Quarter', 'Keep the Dial',
                       'Show iPhone Readout', 'About Auto-Stop', 'Every 5 Seconds', 'Motion & Fitness',
-                      'Turn It On'):
+                      'Turn It On', 'Turn On Location Services', 'Set Up CarPlay',
+                      'Turn-by-Turn Directions', 'Allow iCloud Sync', 'Speed in km/h',
+                      'Stop the drive?'):
             with self.subTest(label=label):
                 self.assertEqual(title_case_problems(label), [])
 
@@ -70,6 +100,18 @@ class TitleCaseRuleTests(unittest.TestCase):
                          ['“text” should start with a capital', '“size” should start with a capital'])
         self.assertEqual(title_case_problems('Minor Ticks Per Quarter'), ['“Per” should be lowercase'])
         self.assertEqual(title_case_problems('Auto-stop'), ['“stop” should start with a capital'])
+        self.assertEqual(title_case_problems('Turn-By-Turn'), ['“By” should be lowercase'])
+
+    def test_finds_headers_view_labels_and_title_properties(self):
+        source = '\n'.join((
+            'Section { } header: {', '  Text("Text size")', '}',
+            'Button { } label: { Text("skip") }',
+            'enum Option {', '  var title: String {', '    switch self {',
+            '    case .a: "Minor ticks"', '    }', '  }', '}'))
+        found = [match.group(1) for match in LABEL.finditer(source)]
+        found += [case.group(1) for match in TITLE_PROPERTY.finditer(source)
+                  for case in CASE_TITLE.finditer(match.group(3))]
+        self.assertEqual(sorted(found), ['Minor ticks', 'Text size', 'skip'])
 
 
 class UICapitalizationTests(unittest.TestCase):
@@ -80,7 +122,7 @@ class UICapitalizationTests(unittest.TestCase):
             with self.subTest(location=location, label=text):
                 self.assertEqual(title_case_problems(text), [],
                                  'Use title case for headings and control labels')
-        self.assertGreater(found, 20)
+        self.assertGreater(found, 60)
 
 
 if __name__ == '__main__':

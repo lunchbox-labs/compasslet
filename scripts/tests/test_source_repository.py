@@ -7,8 +7,17 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE_DIRECTORIES = ('App', 'CompassActivity', 'Shared', 'Sources')
 HOME = 'Sources/CompassCore/SourceRepository.swift'
 
-# A string literal naming the repository; comments that link an issue are fine.
-ADDRESS = re.compile(r'"[^"\n]*github\.com/lunchbox-labs/compasslet\b[^"\n]*"')
+# The repository's address; comments that link an issue are fine.
+ADDRESS = re.compile(r'github\.com/lunchbox-labs/compasslet\b')
+# String literals, which are kept, and comments, which are dropped.
+STRING_OR_COMMENT = re.compile(r'"""(?:[^\\]|\\.)*?"""|"(?:[^"\\\n]|\\.)*"|/\*.*?\*/|//[^\n]*',
+                               re.DOTALL)
+
+
+def code(source):
+    """Swift source without its comments. A `//` inside a string, as in a URL, isn't a comment."""
+    return STRING_OR_COMMENT.sub(
+        lambda match: '' if match.group().startswith('/') else match.group(), source)
 
 
 class SourceRepositoryTests(unittest.TestCase):
@@ -18,16 +27,20 @@ class SourceRepositoryTests(unittest.TestCase):
                 name = path.relative_to(ROOT).as_posix()
                 if name == HOME:
                     continue
-                for number, line in enumerate(path.read_text().splitlines(), 1):
-                    if line.lstrip().startswith('//'):
-                        continue
-                    with self.subTest(file=name, line=number):
-                        self.assertNotRegex(
-                            line, ADDRESS,
-                            f'Build GitHub links from SourceRepository in {HOME} instead')
+                with self.subTest(file=name):
+                    self.assertNotRegex(code(path.read_text()), ADDRESS,
+                                        f'Build GitHub links from SourceRepository in {HOME} instead')
 
     def test_source_repository_spells_out_the_address(self):
-        self.assertRegex((ROOT / HOME).read_text(), ADDRESS)
+        self.assertRegex(code((ROOT / HOME).read_text()), ADDRESS)
+
+    def test_reads_strings_and_comments(self):
+        source = '\n'.join((
+            '// https://github.com/lunchbox-labs/compasslet/issues/1',
+            '/* github.com/lunchbox-labs/compasslet */ let a = 1',
+            'let b = "https://github.com/lunchbox-labs/compasslet" // a link',
+            'let c = """', '  https://github.com/lunchbox-labs/compasslet', '  """'))
+        self.assertEqual(len(ADDRESS.findall(code(source))), 2)
 
 
 if __name__ == '__main__':

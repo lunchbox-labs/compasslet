@@ -6,37 +6,63 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 APP_TESTS = ROOT / 'AppTests'
 FAKES = APP_TESTS / 'Fakes'
+APP_DIRECTORIES = ('App', 'Shared', 'Sources', 'CompassActivity')
 
-# These XCTest files predate the move to Swift Testing and stay as they are. ScreenshotTests
-# drives the simulator through XCTest. Don't add to this list: write new tests with Swift Testing.
-XCTEST_FILES = frozenset((
-    'CarPlayPresentationTests.swift',
-    'CompassDiagnosticsTests.swift',
-    'DriveSessionControllerTests.swift',
-    'HeadingControllerTests.swift',
-    'OnboardingStateTests.swift',
-    'PhoneLocationControllerTests.swift',
-    'ScreenshotTests.swift',
-))
+# These XCTest files predate the move to Swift Testing and keep at most this many XCTest methods.
+# ScreenshotTests drives the simulator through XCTest. Don't add files or raise a count: write new
+# tests with Swift Testing. Lower a count when you remove tests.
+XCTEST_FILES = {
+    'CarPlayPresentationTests.swift': 23,
+    'CompassDiagnosticsTests.swift': 16,
+    'DriveSessionControllerTests.swift': 86,
+    'HeadingControllerTests.swift': 14,
+    'OnboardingStateTests.swift': 3,
+    'PhoneLocationControllerTests.swift': 13,
+    'ScreenshotTests.swift': 1,
+}
 
+XCTEST_IMPORT = re.compile(r'^\s*(?:@\w+\s+)*import\s+XCTest\b', re.MULTILINE)
+XCTEST_METHOD = re.compile(
+    r'^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:private|fileprivate|internal|public|final|override'
+    r'|nonisolated)\s+)*func test\w*\(', re.MULTILINE)
+ATTRIBUTES_AND_MODIFIERS = (
+    r'(?:@[\w.]+(?:\([^)]*\))?\s+|(?:private|fileprivate|internal|public|open|final|nonisolated'
+    r'|indirect)\s+)*')
 TYPE_DECLARATION = re.compile(
-    r'^\s*(?:(?:final|private|fileprivate|public|internal|@MainActor)\s+)*'
-    r'(?:class|struct|actor)\s+(\w+)\s*(?:<[^>]*>)?\s*:\s*([^{]+)\{', re.MULTILINE)
+    r'^\s*' + ATTRIBUTES_AND_MODIFIERS +
+    r'(?:class|struct|actor|enum|extension)\s+([\w.]+)\s*(?:<[^>]*>)?\s*:\s*([^{]+)\{',
+    re.MULTILINE)
+PROTOCOL_DECLARATION = re.compile(r'^\s*' + ATTRIBUTES_AND_MODIFIERS + r'protocol\s+(\w+)',
+                                  re.MULTILINE)
 
 
 def conformances(source):
     for name, inherited in TYPE_DECLARATION.findall(source):
-        yield name, {item.strip().split('<')[0].removeprefix('@preconcurrency ')
+        inherited = re.sub(r'\bwhere\b.*', '', inherited, flags=re.DOTALL)
+        yield name, {re.sub(r'^(?:@\w+\s+)+', '', item.strip()).split('<')[0]
                      for item in inherited.split(',')}
+
+
+def app_protocols():
+    return {name for directory in APP_DIRECTORIES
+            for path in (ROOT / directory).rglob('*.swift')
+            for name in PROTOCOL_DECLARATION.findall(path.read_text())}
+
+
+def test_files():
+    return [path for path in sorted(APP_TESTS.rglob('*.swift')) if FAKES not in path.parents]
 
 
 class AppTestConventionTests(unittest.TestCase):
     def test_only_the_listed_files_use_xctest(self):
         for path in sorted(APP_TESTS.rglob('*.swift')):
+            source = path.read_text()
             with self.subTest(file=str(path.relative_to(ROOT))):
-                if re.search(r'^import XCTest$', path.read_text(), re.MULTILINE):
+                if XCTEST_IMPORT.search(source):
                     self.assertIn(path.name, XCTEST_FILES,
                                   'Write new app tests with Swift Testing (import Testing)')
+                    self.assertLessEqual(len(XCTEST_METHOD.findall(source)), XCTEST_FILES[path.name],
+                                         'Write new app tests with Swift Testing (import Testing)')
         for name in XCTEST_FILES:
             with self.subTest(listed=name):
                 self.assertTrue((APP_TESTS / name).is_file(),
@@ -47,14 +73,26 @@ class AppTestConventionTests(unittest.TestCase):
         for path in sorted(FAKES.glob('*.swift')):
             for _, protocols in conformances(path.read_text()):
                 faked |= protocols
-        faked -= {'NSObject', 'Sendable', 'AnyObject'}
-        self.assertTrue(faked, 'AppTests/Fakes declares no fakes')
-        for path in sorted(APP_TESTS.glob('*.swift')):
+        faked &= app_protocols()
+        self.assertTrue(faked, 'AppTests/Fakes declares no fakes of the app’s protocols')
+        for path in test_files():
             for name, protocols in conformances(path.read_text()):
-                with self.subTest(file=path.name, type=name):
+                with self.subTest(file=str(path.relative_to(ROOT)), type=name):
                     self.assertFalse(protocols & faked,
                                      'Configure the fake in AppTests/Fakes rather than adding '
                                      'a private copy of it')
+
+    def test_reads_declarations_with_attributes_and_extensions(self):
+        source = '\n'.join((
+            '@preconcurrency import XCTest',
+            '@Observable final class A: HeadingSensor {}',
+            'nonisolated final class B: DriveClock, @unchecked Sendable {}',
+            'extension C: TravelLocationSensor where T: Equatable {}',
+            'enum D: Equatable {}'))
+        self.assertTrue(XCTEST_IMPORT.search(source))
+        self.assertEqual(dict(conformances(source)), {
+            'A': {'HeadingSensor'}, 'B': {'DriveClock', 'Sendable'},
+            'C': {'TravelLocationSensor'}, 'D': {'Equatable'}})
 
 
 if __name__ == '__main__':
