@@ -125,8 +125,8 @@ or the user choosing Ask Next Time in Settings) can ask again.
 Phone activation asks through `requestPhoneAuthorization` (line 104): only in the foreground,
 never while the welcome tour is showing (`CompassView.swift:164` and `:186`), and not when it
 already asked in this period, so the inactive and active phases the prompt itself causes don't
-ask twice. Allow Location on the main screen's location notice, or in the Settings sheet under
-the Location row, asks directly, even after a prompt that closed without an answer.
+ask twice. Allow Location on the main screen's location notice, or in the Settings sheet's
+Permissions section, asks directly, even after a prompt that closed without an answer.
 
 ```mermaid
 stateDiagram-v2
@@ -179,8 +179,8 @@ It is asked for in two ways:
   refused, restricted or off leaves motion unasked until it is allowed; and a prompt that
   closed without an answer isn't asked again on return. Opening the app in the car doesn't
   ask.
-- Allow Motion & Fitness, under the Motion & Fitness row in the Settings sheet's Permissions
-  section (`CompassSettingsView`), which asks even after `asked`, but not while `asking`.
+- Allow Motion & Fitness, a row in the Settings sheet's Permissions section
+  (`CompassSettingsView`), which asks even after `asked`, but not while `asking`.
 
 `LiveActivityShortcut.start` holds the request (`holdMotionAccessRequest`) from just before it
 brings the app to the front until it has started the Live Activity again or the user declined,
@@ -189,10 +189,10 @@ drive it ended isn't running during that activation, so the drive check alone wo
 
 Nothing asks in the background: the location observer (`observeAuthorization`) only refreshes
 the status. The Permissions section's Motion & Fitness row shows the access (Allowed, Not
-Set, Not Allowed or Restricted). Its footer offers Allow Motion & Fitness while access is
-`notDetermined`, the last footer offers Open Settings to Change Permissions while the Settings
-app can change a permission, and VoiceOver moves to the row once its prompt is answered, since
-the link goes away.
+Set, Not Allowed or Restricted). The section adds an Allow Motion & Fitness row while access is
+`notDetermined`, and an Open Settings to Change Permissions row while the Settings app can
+change a permission. VoiceOver moves to the Motion & Fitness row once its prompt is answered,
+since the Allow row goes away.
 
 ```mermaid
 stateDiagram-v2
