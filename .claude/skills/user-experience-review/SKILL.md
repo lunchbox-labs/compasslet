@@ -1,6 +1,0 @@
----
-name: user-experience-review
-description: Use when reviewing Compasslet user-facing copy, navigation, settings, or behavior changes.
----
-
-Read `.agents/skills/user-experience-review/SKILL.md` from the repository root and follow it.
