@@ -45,23 +45,27 @@ extension DriveSessionController.SetupStatus {
     switch self {
     case .ready:
       "Precise location is enabled for phone coordinates, elevation, and CarPlay travel direction."
-    case .permissionRequired: "Location permission has not been granted yet."
+    // Says what location is for, since Allow Location follows, also after Allow Once ends.
+    case .permissionRequired:
+      "Location is used for phone coordinates, elevation, and CarPlay travel direction."
     case .denied:
-      "Allow location while using the app for phone location details and CarPlay travel direction."
+      "In the Settings app, allow location while using the app for phone location details and CarPlay travel direction."
     case .restricted: "Location access is restricted by this device’s settings or management."
     case .servicesDisabled:
-      "Location Services is off. Turn it on in iPhone Settings under Privacy & Security."
+      "Location Services is off. Turn it on in the Settings app under Privacy & Security."
     case .preciseLocationRequired:
       "Location is allowed, but CarPlay travel direction needs Precise Location."
     case .unavailable: "Travel direction is unavailable on this device."
     }
   }
 
-  /// Whether iPhone Settings can change this status, so Settings offers to open it.
+  /// Whether Compasslet's page in the Settings app can change this status, so Settings offers to
+  /// open it. Location Services is elsewhere, under Privacy & Security, and a permission not asked
+  /// yet isn't listed there until Compasslet asks.
   var canOpenSettings: Bool {
     switch self {
-    case .denied, .servicesDisabled, .preciseLocationRequired: true
-    case .ready, .permissionRequired, .restricted, .unavailable: false
+    case .ready, .denied, .preciseLocationRequired: true
+    case .permissionRequired, .restricted, .servicesDisabled, .unavailable: false
     }
   }
 }

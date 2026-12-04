@@ -141,11 +141,11 @@ struct CompassSettingsView: View {
     }
   }
 
-  /// Whether the Settings app can change a permission: one that is allowed, refused, approximate
-  /// or off there. One not asked yet isn't listed there until Compasslet asks.
+  /// Whether Compasslet's page in the Settings app can change a permission: one that is allowed,
+  /// refused or approximate. One not asked yet isn't listed there until Compasslet asks.
   private var settingsCanChangePermissions: Bool {
-    drive.setupStatus == .ready || drive.setupStatus.canOpenSettings
-      || drive.motionAccess == .authorized || drive.motionAccess == .denied
+    drive.setupStatus.canOpenSettings || drive.motionAccess == .authorized
+      || drive.motionAccess == .denied
   }
 
   /// A permission row that shows its status, read by VoiceOver as one element, such as
@@ -266,7 +266,7 @@ extension MotionAuthorization {
     switch self {
     case .authorized:
       "Motion activity helps tell when you’re driving, so Compasslet can better judge when to end the Live Activity. It isn’t saved."
-    // Says why to allow it, since Allow Motion & Fitness follows.
+    // Says why to allow it, for the Allow Motion & Fitness row above.
     case .notDetermined:
       "Motion activity helps tell when you’re driving, so Compasslet can better judge when to end the Live Activity."
     // It can also be off for the whole iPhone, so this doesn't say where.

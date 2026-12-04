@@ -126,7 +126,9 @@ Phone activation asks through `requestPhoneAuthorization` (line 104): only in th
 never while the welcome tour is showing (`CompassView.swift:164` and `:186`), and not when it
 already asked in this period, so the inactive and active phases the prompt itself causes don't
 ask twice. Allow Location on the main screen's location notice, or in the Settings sheet's
-Permissions section, asks directly, even after a prompt that closed without an answer.
+Permissions section, asks directly, even after a prompt that closed without an answer. Once the
+answer leaves `permissionRequired`, the Settings sheet moves VoiceOver to its Location row, since
+the Allow Location row goes away.
 
 ```mermaid
 stateDiagram-v2

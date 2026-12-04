@@ -178,9 +178,13 @@ final class ScreenshotTests: XCTestCase {
     // the prompt, and refused, which offers the Settings app.
     Screen(name: "settings-motion-undecided") { ScreenshotTests.settings(motion: .notDetermined) },
     Screen(name: "settings-motion-denied") { ScreenshotTests.settings(motion: .denied) },
-    // Location refused with motion allowed, with the link to the Settings app under the last
-    // permission.
+    // Location refused with motion allowed, so Settings offers the Settings app.
     Screen(name: "settings-location-denied") { ScreenshotTests.settings(location: .denied) },
+    // Location refused with motion undecided, so Settings offers both the prompt and the
+    // Settings app.
+    Screen(name: "settings-two-actions") {
+      ScreenshotTests.settings(location: .denied, motion: .notDetermined)
+    },
     Screen(name: "settings-diagnostics-export", onlyWhenNamed: true, presentsSheet: true) {
       AnyView(
         ScreenshotTests.settings().sheet(isPresented: .constant(true)) {
