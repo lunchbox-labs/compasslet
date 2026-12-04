@@ -125,10 +125,8 @@ or the user choosing Ask Next Time in Settings) can ask again.
 Phone activation asks through `requestPhoneAuthorization` (line 104): only in the foreground,
 never while the welcome tour is showing (`CompassView.swift:164` and `:186`), and not when it
 already asked in this period, so the inactive and active phases the prompt itself causes don't
-ask twice. Allow Location on the main screen's location notice, or in the Settings sheet's
-Permissions section, asks directly, even after a prompt that closed without an answer. Once the
-answer leaves `permissionRequired`, the Settings sheet moves VoiceOver to its Location row, since
-the Allow Location row goes away.
+ask twice. Allow Location on the main screen's location notice asks directly, even after a
+prompt that closed without an answer.
 
 ```mermaid
 stateDiagram-v2
@@ -155,21 +153,17 @@ and after asking.
 
 `DriveSessionController.motionAccessRequest` (`App/Driving/DriveSessionController.swift`) is
 one value: `notAsked`, `held` while a Start shortcut brings the app to the front, `asking` with
-the task that waits for the answer and the request's number, or `asked`. `askForMotionAccess`
-asks only while access is `notDetermined` and no prompt may be showing
-(`DeviceMotionActivitySensor.requestAuthorization` in
+the task that waits for the answer, or `asked`. `askForMotionAccess` asks only while access is
+`notDetermined` (`DeviceMotionActivitySensor.requestAuthorization` in
 `App/Driving/DeviceMotionActivitySensor.swift` reads the present moment's activity, which makes
-iOS show its prompt). When iOS answers, `motionAccessAnswered` sets `asked` if that request is
-still the one `asking`, reads the access again and refreshes the running drive's motion reading,
-so access allowed from Settings during a drive applies at once. `phoneEnteredBackground`, which
-`CompassView` calls when the phone scene goes to the background, turns `asking` into `asked`: a
-prompt closed by leaving the app may never be answered, so opening the app doesn't ask again but
-Allow Motion & Fitness in Settings can, and the late answer to the first request doesn't end the
-second.
+iOS show its prompt). When iOS answers, or the prompt closes, it sets `asked`, reads the access
+again and refreshes the running drive's motion reading, so a drive that started while the prompt
+showed, as when CarPlay connects then, reads motion at once. There is no other way to ask: a
+prompt that closed without an answer is asked again on the next launch, and the Settings app
+changes an answered one.
 
-It is asked for in two ways:
-
-- `requestPhoneAuthorization`, which refreshes `setupStatus` first, while `notAsked`, location
+It is asked for by `requestPhoneAuthorization`, which refreshes `setupStatus` first, while
+`notAsked`, location
   is allowed (`ready` or `preciseLocationRequired`), no drive runs and neither CarPlay nor car
   audio shows, reading the audio route itself (`refreshCarAudio`) since its notification can be
   missed while the app is suspended. `CompassView` calls it on each foreground activation without the welcome tour,
@@ -181,8 +175,6 @@ It is asked for in two ways:
   refused, restricted or off leaves motion unasked until it is allowed; and a prompt that
   closed without an answer isn't asked again on return. Opening the app in the car doesn't
   ask.
-- Allow Motion & Fitness, a row in the Settings sheet's Permissions section
-  (`CompassSettingsView`), which asks even after `asked`, but not while `asking`.
 
 `LiveActivityShortcut.start` holds the request (`holdMotionAccessRequest`) from just before it
 brings the app to the front until it has started the Live Activity again or the user declined,
@@ -190,11 +182,9 @@ since the prompt could keep the Live Activity from starting and the user may be 
 drive it ended isn't running during that activation, so the drive check alone wouldn't stop it.
 
 Nothing asks in the background: the location observer (`observeAuthorization`) only refreshes
-the status. The Permissions section's Motion & Fitness row shows the access (Allowed, Not
-Set, Not Allowed or Restricted). The section adds an Allow Motion & Fitness row while access is
-`notDetermined`, and an Open Settings to Change Permissions row while the Settings app can
-change a permission. VoiceOver moves to the Motion & Fitness row once its prompt is answered,
-since the Allow row goes away.
+the status. The Settings sheet's Permissions section (`CompassSettingsView`) shows the access
+in its Motion & Fitness row (Allowed, Not Set, Not Allowed or Restricted), and its Open Settings
+to Change Permissions row opens Compasslet's page in the Settings app.
 
 ```mermaid
 stateDiagram-v2
@@ -203,11 +193,7 @@ stateDiagram-v2
     NotAsked --> Held: Start shortcut brings the app to the front
     Held --> NotAsked: shortcut done
     NotAsked --> Asking: active, no tour, location allowed, no drive or car, notDetermined
-    NotAsked --> Asking: Allow Motion & Fitness in Settings
-    Held --> Asking: Allow Motion & Fitness in Settings
-    Asked --> Asking: Allow Motion & Fitness in Settings, still notDetermined
-    Asking --> Asked: iOS answers that request
-    Asking --> Asked: app goes to the background
+    Asking --> Asked: iOS answers, or the prompt closes
 ```
 
 `asked` lasts for the process. Access can't return to `notDetermined` while the app runs except
@@ -220,16 +206,15 @@ without it, and access alone now decides whether a drive reads motion.
 `TestMotionSensor` and `TestTravelSensor`: asking once location is allowed, with the answer
 arriving before or after the activation, and not again on the activations the prompts cause; a
 location answer alone; location refused or restricted, then allowed; an unanswered location
-prompt; an update with location allowed, a motion prompt closed without an answer and Settings
-asking again; nothing asking twice while the prompt shows; leaving the app with the prompt
-showing, then Settings asking again; the background and the tour; a drive; CarPlay or car audio
-without a drive; a Start shortcut's hold, before and after asking; and decided or unavailable
-access. `LiveActivityShortcutTests`
-covers the shortcut holding the request through a foreground start and releasing it when the
-user declines. `CompassView`'s calls aren't unit tested. Device checks
-([Development](Developer-Development#device-validation)): how iOS orders the two prompts,
-whether its motion prompt survives the app leaving the foreground, and what iOS reports with
-Fitness Tracking off for the whole iPhone.
+prompt; an update with location allowed, and a motion prompt closed without an answer not asked
+again; nothing asking twice while the prompt shows; the background and the tour; a drive;
+CarPlay or car audio without a drive; a Start shortcut's hold, before and after asking; and
+decided or unavailable access. `MotionDetectionTests` covers a drive that starts while the
+prompt shows. `LiveActivityShortcutTests` covers the shortcut holding the request through a
+foreground start and releasing it when the user declines. `CompassView`'s calls aren't unit
+tested. Device checks ([Development](Developer-Development#device-validation)): how iOS orders
+the two prompts, what happens to the motion prompt when the app leaves the foreground, and what
+iOS reports with Fitness Tracking off for the whole iPhone.
 
 ## Drive session
 

@@ -39,12 +39,6 @@ final class TestMotionSensor: MotionActivitySensor {
     for prompt in waiting { prompt.resume() }
   }
 
-  /// Answers only the oldest request waiting for a held prompt, as when its answer comes late.
-  func answerOldestPrompt() {
-    guard !prompts.isEmpty else { return }
-    prompts.removeFirst().resume()
-  }
-
   /// How many requests wait for a held prompt.
   var promptsShowing: Int { prompts.count }
 

@@ -170,19 +170,17 @@ final class ScreenshotTests: XCTestCase {
         ScreenshotTests.settings(testBuild: ScreenshotTests.sampleTestBuild)
           .environment(\.dynamicTypeSize, .accessibility5))
     },
-    // Location is undecided, as after Allow Once ends, so Settings offers the prompt.
+    // Location is undecided, as after Allow Once ends.
     Screen(name: "settings-location-undecided") {
       ScreenshotTests.settings(location: .notDetermined)
     },
-    // Motion & Fitness is undecided, as after its prompt closed unanswered, so Settings offers
-    // the prompt, and refused, which offers the Settings app.
+    // Motion & Fitness is undecided, as after its prompt closed unanswered, and refused.
     Screen(name: "settings-motion-undecided") { ScreenshotTests.settings(motion: .notDetermined) },
     Screen(name: "settings-motion-denied") { ScreenshotTests.settings(motion: .denied) },
-    // Location refused with motion allowed, so Settings offers the Settings app.
+    // Location refused with motion allowed.
     Screen(name: "settings-location-denied") { ScreenshotTests.settings(location: .denied) },
-    // Location refused with motion undecided, so Settings offers both the prompt and the
-    // Settings app.
-    Screen(name: "settings-two-actions") {
+    // Location refused with motion undecided.
+    Screen(name: "settings-location-denied-motion-undecided") {
       ScreenshotTests.settings(location: .denied, motion: .notDetermined)
     },
     Screen(name: "settings-diagnostics-export", onlyWhenNamed: true, presentsSheet: true) {

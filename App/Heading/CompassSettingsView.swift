@@ -10,10 +10,6 @@ struct CompassSettingsView: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
   @AccessibilityFocusState private var closeFocused: Bool
-  /// Take VoiceOver to a permission's row once its prompt is answered, since the Allow row that
-  /// asked goes away.
-  @AccessibilityFocusState private var locationRowFocused: Bool
-  @AccessibilityFocusState private var motionRowFocused: Bool
 
   var body: some View {
     NavigationStack {
@@ -24,27 +20,17 @@ struct CompassSettingsView: View {
         Section("CarPlay") {
           NavigationLink("Live Activity") { LiveActivitySettingsView() }
         }
-        // One table: a row for each permission's status, then a row for each action that changes
-        // one, with the permissions explained in the footer as the other settings are.
+        // One table: a row for each permission's status, then the Settings app, where they're
+        // changed, with the permissions explained in the footer as the other settings are.
+        // Compasslet asks for each on opening; the location notice on the compass screen asks
+        // again.
         Section {
           statusRow("Location", value: drive.setupStatus.permissionValue)
-            .accessibilityFocused($locationRowFocused)
           // A phone that doesn't report motion activity, as the simulator doesn't, has no row.
           if let motion = drive.motionAccess {
             statusRow("Motion & Fitness", value: motion.permissionValue)
-              .accessibilityFocused($motionRowFocused)
           }
-          if drive.setupStatus == .permissionRequired {
-            Button("Allow Location") { drive.askForLocationPermission() }
-              .accessibilityHint("Asks for location access.")
-          }
-          if drive.motionAccess == .notDetermined {
-            Button("Allow Motion & Fitness") { drive.askForMotionAccess() }
-              .accessibilityHint("Asks for Motion & Fitness access.")
-          }
-          if settingsCanChangePermissions,
-            let url = URL(string: UIApplication.openSettingsURLString)
-          {
+          if let url = URL(string: UIApplication.openSettingsURLString) {
             Button("Open Settings to Change Permissions") { openURL(url) }
               .accessibilityHint("Opens Compasslet’s page in the Settings app.")
           }
@@ -129,23 +115,6 @@ struct CompassSettingsView: View {
     .task {
       closeFocused = true
     }
-    .onChange(of: drive.setupStatus) { previous, status in
-      if previous == .permissionRequired, status != .permissionRequired {
-        locationRowFocused = true
-      }
-    }
-    .onChange(of: drive.motionAccess) { previous, access in
-      if previous == .notDetermined, access != .notDetermined, access != nil {
-        motionRowFocused = true
-      }
-    }
-  }
-
-  /// Whether Compasslet's page in the Settings app can change a permission: one that is allowed,
-  /// refused or approximate. One not asked yet isn't listed there until Compasslet asks.
-  private var settingsCanChangePermissions: Bool {
-    drive.setupStatus.canOpenSettings || drive.motionAccess == .authorized
-      || drive.motionAccess == .denied
   }
 
   /// A permission row that shows its status, read by VoiceOver as one element, such as
@@ -266,7 +235,7 @@ extension MotionAuthorization {
     switch self {
     case .authorized:
       "Motion activity helps tell when you’re driving, so Compasslet can better judge when to end the Live Activity. It isn’t saved."
-    // Says why to allow it, for the Allow Motion & Fitness row above.
+    // Says why to allow it, which Compasslet asks for again on opening.
     case .notDetermined:
       "Motion activity helps tell when you’re driving, so Compasslet can better judge when to end the Live Activity."
     // It can also be off for the whole iPhone, so this doesn't say where.
