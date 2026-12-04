@@ -10,6 +10,8 @@ SCREENSHOT_TESTS = ROOT / 'AppTests/ScreenshotTests.swift'
 VIEW = re.compile(
     r'^\s*(?:@[\w.]+(?:\([^)]*\))?\s+|(?:private|fileprivate|internal|public|final)\s+)*'
     r'(?:struct|class)\s+(\w+)\s*(?:<[^>]*>)?\s*:\s*(?:[\w.<>]+,\s*)*View\b', re.MULTILINE)
+EXTENSION = re.compile(r'^\s*(?:(?:private|fileprivate|internal|public)\s+)*extension\s+(\w+)\b',
+                       re.MULTILINE)
 
 
 # Strings and comments, whose braces don't open or close a body.
@@ -28,16 +30,16 @@ def body_end(code, start):
 
 
 def screen_views(source):
-    """Each view that sets a navigation title, credited to the innermost view around it."""
+    """Each view that sets a navigation title, credited to the innermost view or extension around
+    it; None for a title set elsewhere, such as in a view modifier."""
     code = STRING_OR_COMMENT.sub(lambda match: ' ' * len(match.group()), source)
     views = []
-    for declaration in VIEW.finditer(code):
+    for declaration in [*VIEW.finditer(code), *EXTENSION.finditer(code)]:
         start = code.index('{', declaration.end())
         views.append((start, body_end(code, start), declaration.group(1)))
     for title in re.finditer(r'\.navigationTitle\(', code):
         around = [view for view in views if view[0] < title.start() < view[1]]
-        if around:
-            yield max(around)[2]
+        yield max(around)[2] if around else None
 
 
 def screens():
@@ -54,6 +56,8 @@ class ScreenshotScreenTests(unittest.TestCase):
         for path, view in screens():
             found += 1
             with self.subTest(file=str(path), view=view):
+                self.assertIsNotNone(view, 'Set a navigation title in its screen’s view or an '
+                                     'extension of it, so this test finds the screen')
                 # The screen is built by name, with arguments or a trailing closure.
                 self.assertRegex(rendered, r'\b' + view + r'\s*[({]',
                                  'Add an entry for this screen to ScreenshotTests.screens')
@@ -71,8 +75,11 @@ class ScreenshotScreenTests(unittest.TestCase):
             'struct Screen: View {', '  private struct Row: View {',
             '    var body: some View { Text("}") }', '  }',
             '  var body: some View { List { Row() }.navigationTitle("Screen") }', '}',
-            'struct Other: View {', '  var body: some View { Text("x") }', '}'))
-        self.assertEqual(list(screen_views(source)), ['Screen'])
+            'struct Other: View {', '  var body: some View { Text("x") }', '}',
+            'extension Other {', '  var content: some View { Form {}.navigationTitle("Other") }', '}',
+            'struct Titled: ViewModifier {',
+            '  func body(content: Content) -> some View { content.navigationTitle("T") }', '}'))
+        self.assertEqual(list(screen_views(source)), ['Screen', 'Other', None])
 
 
 if __name__ == '__main__':

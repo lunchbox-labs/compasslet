@@ -27,6 +27,11 @@ STRING = r'"((?:[^"\\]|\\.)*)"'
 LITERAL = re.compile(STRING)
 CHOICE = re.compile(r'[\w.!]+\s*\?\s*' + STRING + r'\s*:\s*' + STRING)
 NAME = re.compile(r'(\w+)\s*[,)]')
+# Strings and comments, and the declarations whose bodies scope a property's name.
+STRING_OR_COMMENT = re.compile(r'"""(?:[^\\]|\\.)*?"""|"(?:[^"\\\n]|\\.)*"|/\*.*?\*/|//[^\n]*',
+                               re.DOTALL)
+TYPE = re.compile(r'\b(?:struct|class|enum|actor|extension)\s+(?!func\b|var\b)([\w.]+)[^{;]*?\{')
+FUNCTION = re.compile(r'\b(?:func\s+\w+|init[?!]?)\s*(?:<[^>]*>)?\(((?:[^()]|\([^()]*\))*)\)[^{;]*?\{')
 
 # A type's `title` property or function listing a title for each case, as a menu, picker, screen
 # or tour step shows it.
@@ -77,21 +82,59 @@ def title_case_problems(label):
     return problems
 
 
-def property_strings(source, name):
-    """The strings a computed `String` property named `name` returns, with their offsets."""
-    declaration = re.search(rf'\bvar {name}: String \{{', source)
-    if not declaration:
+def blanked(source):
+    """The source with strings and comments blanked, so their braces don't count."""
+    return STRING_OR_COMMENT.sub(lambda match: re.sub(r'[^\n]', ' ', match.group()), source)
+
+
+def body_end(code, start):
+    """Where the body whose `{` is at `start` ends."""
+    depth = 0
+    for index in range(start, len(code)):
+        depth += {'{': 1, '}': -1}.get(code[index], 0)
+        if depth == 0:
+            return index
+    return len(code)
+
+
+def scopes(code, pattern):
+    """Each declaration `pattern` finds, as (body start, body end, its first group)."""
+    return [(match.end() - 1, body_end(code, match.end() - 1), match.group(1))
+            for match in pattern.finditer(code)]
+
+
+def innermost(found, position):
+    around = [scope for scope in found if scope[0] < position < scope[1]]
+    return max(around) if around else None
+
+
+def parameter_names(parameters):
+    """The names a function's body uses for its parameters: `_ title: String` gives `title`."""
+    return {words[-1] for words in (part.split(':')[0].split() for part in parameters.split(','))
+            if words}
+
+
+def property_strings(source, code, name, position):
+    """The strings returned by the computed `String` property `name` used at `position`: one
+    declared in the same type, unless a parameter of that name hides it."""
+    function = innermost(scopes(code, FUNCTION), position)
+    if function and name in parameter_names(function[2]):
         return []
-    depth, end = 1, declaration.end()
-    while depth and end < len(source):
-        depth += {'{': 1, '}': -1}.get(source[end], 0)
-        end += 1
-    return [(match.start(1), match.group(1))
-            for match in LITERAL.finditer(source, declaration.end(), end)]
+    types = scopes(code, TYPE)
+    owner = innermost(types, position)
+    if owner and owner[2] in STATUS_TITLES:
+        return []
+    for declaration in re.finditer(rf'\bvar {name}: String \{{', code):
+        if innermost(types, declaration.start()) == owner:
+            body = declaration.end() - 1
+            return [(match.start(1), match.group(1))
+                    for match in LITERAL.finditer(source, body, body_end(code, body))]
+    return []
 
 
 def prefixed_strings(source):
     """The labels that follow a prefix, as a string, a choice of strings or a `String` property."""
+    code = blanked(source)
     for prefix in LABEL_PREFIX.finditer(source):
         start = prefix.end()
         if match := LITERAL.match(source, start):
@@ -100,7 +143,7 @@ def prefixed_strings(source):
             yield match.start(1), match.group(1)
             yield match.start(2), match.group(2)
         elif match := NAME.match(source, start):
-            yield from property_strings(source, match.group(1))
+            yield from property_strings(source, code, match.group(1), start)
 
 
 def labels():
@@ -146,8 +189,12 @@ class TitleCaseRuleTests(unittest.TestCase):
             'Button(action: finish) { Text("go back") }',
             'Button(isLast ? "done" : "next") { }',
             'Link("open settings", destination: url)',
-            'Label(action, systemImage: "play")',
-            'var action: String { running ? "end it" : "start it" }',
+            'struct Controls {', '  var action: String { running ? "end it" : "start it" }',
+            '  var body: some View { Label(action, systemImage: "play") }',
+            '  func row(_ action: String) -> some View { Label(action, systemImage: "x") }', '}',
+            'struct Other {', '  var body: some View { Label(action, systemImage: "y") }', '}',
+            'extension HeadingController.Status {', '  var title: String { "Finding north" }',
+            '  var row: some View { Label(title, systemImage: "location") }', '}',
             'var title: Text { Text("tip title") }',
             'enum Option {', '  var title: String {', '    switch self {',
             '    case .a: "Minor ticks"', '    }', '  }', '}',

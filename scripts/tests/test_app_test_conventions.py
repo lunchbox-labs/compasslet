@@ -22,8 +22,10 @@ XCTEST_FILES = {
 }
 
 XCTEST_IMPORT = re.compile(r'^\s*(?:@\w+\s+)*import\s+XCTest\b', re.MULTILINE)
+# An attribute, whose arguments may hold strings with parentheses, as `@Test("Ends (after) it")`.
+ATTRIBUTE = r'@\w+(?:\((?:"(?:[^"\\]|\\.)*"|[^()"])*\))?\s+'
 XCTEST_METHOD = re.compile(
-    r'^\s*((?:@\w+(?:\([^)]*\))?\s+)*)(?:(?:private|fileprivate|internal|public|final|override'
+    r'^\s*((?:' + ATTRIBUTE + r')*)(?:(?:private|fileprivate|internal|public|final|override'
     r'|nonisolated)\s+)*func test\w*\(', re.MULTILINE)
 ATTRIBUTES_AND_MODIFIERS = (
     r'(?:@[\w.]+(?:\([^)]*\))?\s+|(?:private|fileprivate|internal|public|open|final|nonisolated'
@@ -96,7 +98,8 @@ class AppTestConventionTests(unittest.TestCase):
             'enum D: Equatable {}'))
         self.assertTrue(XCTEST_IMPORT.search(source))
         self.assertEqual(xctest_methods('\n'.join((
-            'func testA() {}', '  @MainActor func testB() {}', '  @Test("C")', '  func testC() {}'))), 2)
+            'func testA() {}', '  @MainActor func testB() {}', '  @Test("C")', '  func testC() {}',
+            '  @Test("Ends (after) it") func testD() {}'))), 2)
         self.assertEqual(dict(conformances(source)), {
             'A': {'HeadingSensor'}, 'B': {'DriveClock', 'Sendable'},
             'C': {'TravelLocationSensor'}, 'D': {'Equatable'}})
