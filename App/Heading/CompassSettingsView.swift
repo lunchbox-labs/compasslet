@@ -237,7 +237,7 @@ extension MotionAuthorization {
       "Motion activity helps tell when you’re driving, so Compasslet can better judge when to end the Live Activity. It isn’t saved."
     // Says why to allow it, and when Compasslet asks, since nothing here asks.
     case .notDetermined:
-      "Motion activity helps tell when you’re driving, so Compasslet can better judge when to end the Live Activity. Compasslet asks for it when you open the app away from the car."
+      "Motion activity helps tell when you’re driving, so Compasslet can better judge when to end the Live Activity. Compasslet asks for it when you open the app away from the car, once location is allowed."
     // It can also be off for the whole iPhone, so this doesn't say where.
     case .denied:
       "Turn on Motion & Fitness in the Settings app so Compasslet can better judge when to end the Live Activity."

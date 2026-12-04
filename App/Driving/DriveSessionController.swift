@@ -98,8 +98,9 @@ final class DriveSessionController {
     /// A Start shortcut is bringing the app to the front to start the Live Activity, so the
     /// activation that causes doesn't ask. Back to `notAsked` once the shortcut is done.
     case held
-    /// The prompt may be showing. The task ends once iOS has an answer.
-    case asking(Task<Void, Never>)
+    /// The prompt may be showing. The task ends once iOS has an answer; `number` tells this
+    /// request from a later one, as after the app left while the prompt showed.
+    case asking(Task<Void, Never>, number: Int)
     /// Asked, whatever the answer. The activations the prompt itself causes don't ask again; a
     /// return from the background while access is still undecided does (`phoneEnteredBackground`).
     case asked
@@ -281,6 +282,8 @@ final class DriveSessionController {
   /// the Settings app.
   private(set) var motionAccess: MotionAuthorization?
   @ObservationIgnored private var motionAccessRequest = MotionAccessRequest.notAsked
+  /// How many times Motion & Fitness has been asked for, which numbers each request.
+  @ObservationIgnored private var motionAccessRequests = 0
   @ObservationIgnored private var active = false
   @ObservationIgnored private var suppressed = false
   /// Whether the location prompt was asked for while permission is undecided. It clears once a
@@ -387,23 +390,32 @@ final class DriveSessionController {
   private func askForMotionAccess() {
     refreshMotionAccess()
     guard let motionSensor, motionAccess == .notDetermined else { return }
-    motionAccessRequest = .asking(
-      Task { [weak self] in
-        await motionSensor.requestAuthorization()
-        guard let self else { return }
-        self.motionAccessRequest = .asked
-        self.refreshMotionAccess()
-        if let session = self.current { self.refreshMotion(for: session) }
-      })
+    motionAccessRequests += 1
+    let number = motionAccessRequests
+    let task = Task { [weak self] in
+      await motionSensor.requestAuthorization()
+      self?.motionAccessAnswered(number)
+    }
+    motionAccessRequest = .asking(task, number: number)
   }
 
-  /// The phone app went to the background. A prompt left unanswered, as when it closed because the
-  /// app left, is asked again the next time the app is opened, since nothing in the app asks for
-  /// it. One that may still be showing is left to its answer.
+  /// Core Motion's query for request `number` returned. A later request, after the app left while
+  /// this one's prompt showed, stays as it is.
+  private func motionAccessAnswered(_ number: Int) {
+    if case .asking(_, number: number) = motionAccessRequest { motionAccessRequest = .asked }
+    refreshMotionAccess()
+    if let session = current { refreshMotion(for: session) }
+  }
+
+  /// The phone app went to the background. While access is still undecided, the next opening asks
+  /// again, since nothing in the app asks for it: after a prompt left unanswered, or while one may
+  /// still be showing, whose query may not return once the app has left.
   func phoneEnteredBackground() {
     refreshMotionAccess()
-    if case .asked = motionAccessRequest, motionAccess == .notDetermined {
-      motionAccessRequest = .notAsked
+    guard motionAccess == .notDetermined else { return }
+    switch motionAccessRequest {
+    case .asked, .asking: motionAccessRequest = .notAsked
+    case .notAsked, .held: break
     }
   }
 
@@ -419,7 +431,7 @@ final class DriveSessionController {
 
   /// Waits for an answer to the Motion & Fitness prompt, if it may be showing.
   func waitForMotionAccessRequest() async {
-    if case .asking(let task) = motionAccessRequest { await task.value }
+    if case .asking(let task, _) = motionAccessRequest { await task.value }
   }
 
   private func refreshMotionAccess() {

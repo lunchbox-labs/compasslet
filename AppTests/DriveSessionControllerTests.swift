@@ -3084,9 +3084,22 @@ struct MotionAccessRequestTests {
     #expect(motion.requests == 2)
   }
 
-  /// An answered prompt isn't asked again after the background, and one that may still be
-  /// showing when the app leaves is left to its answer.
-  @Test func theBackgroundLeavesAnAnsweredOrShowingPromptAlone() async {
+  /// An answered prompt isn't asked again after the background.
+  @Test func theBackgroundLeavesAnAnsweredPromptAlone() async {
+    sensor.authorization = .authorized
+    motion.answer = .denied
+    await controller.phoneBecameActive()
+    await controller.waitForMotionAccessRequest()
+    controller.phoneEnteredBackground()
+    await controller.phoneBecameActive()
+    await settle()
+    #expect(motion.requests == 1)
+    #expect(controller.motionAccess == .denied)
+  }
+
+  /// Leaving the app while the prompt shows asks again on return, since its query may not return
+  /// once the app has left. A late answer to the first request doesn't end the second.
+  @Test func leavingTheAppWhileThePromptShowsAsksAgainOnReturn() async {
     sensor.authorization = .authorized
     motion.holdsPrompt = true
     await controller.phoneBecameActive()
@@ -3094,15 +3107,17 @@ struct MotionAccessRequestTests {
     controller.phoneEnteredBackground()
     await controller.phoneBecameActive()
     await settle()
-    #expect(motion.requests == 1)
-    motion.answer = .denied
+    #expect(motion.requests == 2)
+    motion.answer = .notDetermined
+    motion.answerOldestPrompt()
+    await settle()
+    controller.requestPhoneAuthorization(isForeground: true)
+    await settle()
+    #expect(motion.requests == 2)
+    motion.answer = .authorized
     motion.answerPrompt()
     await controller.waitForMotionAccessRequest()
-    controller.phoneEnteredBackground()
-    await controller.phoneBecameActive()
-    await settle()
-    #expect(motion.requests == 1)
-    #expect(controller.motionAccess == .denied)
+    #expect(controller.motionAccess == .authorized)
   }
 
   /// An activation or location coming to be allowed while the prompt may still be showing
