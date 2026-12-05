@@ -6,14 +6,32 @@ to verify real readings. The interface supports portrait orientation.
 
 ## Checks
 
-The build and test commands, with the toolchain each needs, are in the
-[Commands](https://github.com/lunchbox-labs/compasslet/blob/main/AGENTS.md#commands)
-section of `AGENTS.md`, which mirrors what CI runs.
+`bash scripts/check` runs the checks the Check workflow runs and names any this machine
+skipped. The app build and simulator tests (`bash scripts/test-ios`, which passes its options
+to `xcodebuild`) need macOS with Xcode 27.1. Formatting and the CompassCore package need Swift
+6.4 and its bundled swift-format; CI uses the `swift:6.4` container, which tracks the latest 6.4
+patch release, so update to it if CI's formatting check disagrees with a local run.
 
 `bash scripts/swift-style format` applies formatting; run `check` again afterwards.
 The formatter includes tracked and nonignored untracked Swift files, excluding
-symlinks. Generated and vendored output should remain ignored. Xcode uses Swift
-6.4; Apple SDK integration still requires native checks.
+symlinks. Generated and vendored output should remain ignored. Apple SDK integration still
+requires native checks.
+
+When the simulator tests fail in Check, the `native` job keeps their result bundle for 7 days
+as the `check-test-results-run-<number>-attempt-<attempt>` artifact. To check whether a
+simulator test is flaky, run `bash scripts/test-ios -test-iterations 20
+-run-tests-until-failure -test-repetition-relaunch-enabled YES`.
+
+## Screenshots
+
+`AppTests/ScreenshotTests.swift` lists the app's screens and states with fixed heading and
+location input. While a pull request has the `screenshots` label, each push captures its head on
+the largest and smallest simulators in light and dark. For other captures, run Actions →
+Screenshots: its inputs choose the ref, simulators, appearances and screens, or the
+`accessibility` set (the App Store accessibility evidence) or `listing` set (the App Store
+listing screenshots). Each run keeps its images for 7 days as a `screenshots-run-<number>`
+artifact. `scripts/screenshots` documents how screens that scroll and iPhone Duo's two displays
+are captured.
 
 ## Device validation
 

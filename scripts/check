@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Usage: bash scripts/check
+# Runs the checks the Check workflow runs, as far as this machine can, and names any it skipped.
+# On Linux that is everything except the app build and simulator tests, which need macOS with
+# Xcode 27.1. Formatting needs Swift 6.4's swift-format on PATH, and CompassCore needs Swift 6.4.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+failed=()
+skipped=()
+step() {
+  printf '\n==> %s\n' "$*"
+  "$@" || failed+=("$*")
+}
+
+if command -v swift-format > /dev/null; then
+  step bash scripts/swift-style check
+else
+  skipped+=("formatting: put Swift 6.4's swift-format on PATH")
+fi
+if command -v swift > /dev/null; then
+  step swift build --jobs 4 -c release
+  step swift test --jobs 4
+else
+  skipped+=("CompassCore build and tests: install Swift 6.4")
+fi
+
+step python3 -m unittest discover -s scripts/tests
+
+if command -v npm > /dev/null; then
+  # npm ci needs the npm registry.
+  step npm ci --prefix scripts/tests/workflows --ignore-scripts --no-audit --no-fund
+  step npm test --prefix scripts/tests/workflows
+else
+  skipped+=("workflow event conditions: install Node")
+fi
+
+if [[ "$(uname)" == Darwin ]] && command -v xcodebuild > /dev/null; then
+  step bash scripts/test-ios
+else
+  skipped+=("app build and simulator tests: need macOS with Xcode 27.1")
+fi
+
+printf '\n'
+for item in ${skipped[@]+"${skipped[@]}"}; do
+  printf 'Skipped %s\n' "$item"
+done
+if (( ${#failed[@]} )); then
+  for item in "${failed[@]}"; do
+    printf 'Failed: %s\n' "$item"
+  done
+  exit 1
+fi
+printf 'All checks that ran passed.\n'
