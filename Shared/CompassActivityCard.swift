@@ -473,8 +473,9 @@ struct ActivityTimestamp: View {
 
   /// The system advances the timer without a new layout, so the line is laid out with the widest
   /// the timer can grow to, and a label chosen for "0:12" still fits at "12:00:00". The timer is
-  /// drawn over that space and never sizes the line itself: in a Live Activity, the system draws
-  /// the timer, and timer text there can claim more width than it shows.
+  /// drawn over that space and never sizes the line itself: in a widget, timer text expands to
+  /// fill whatever width it's offered, so Apple recommends constraining it and aligning it with
+  /// `multilineTextAlignment`.
   private func elapsed(label: LocalizedStringKey?) -> some View {
     HStack(spacing: Self.spacing) {
       if let label { Text(label) }
