@@ -434,8 +434,6 @@ struct ActivityTimestamp: View {
   let sample: Date
   let mode: ActivityTimestampMode
 
-  /// The space between the label and the time.
-  static let spacing: CGFloat = 4
   /// How long the elapsed timer counts: a Live Activity stays on the Lock Screen for at most 12
   /// hours, 8 while it runs and 4 after it ends.
   static let longestElapsed: TimeInterval = 12 * 60 * 60
@@ -464,30 +462,29 @@ struct ActivityTimestamp: View {
       // The timer keeps its full size, so when the line is too wide the label shortens and
       // then goes, rather than shrinking beside it.
       ViewThatFits(in: .horizontal) {
-        elapsed(label: "Last Updated")
-        elapsed(label: "Updated")
-        elapsed(label: nil)
+        elapsed { Text("Last Updated \($0)") }
+        elapsed { Text("Updated \($0)") }
+        elapsed { $0 }
       }
     }
   }
 
   /// The system advances the timer without a new layout, so the line is laid out with the widest
-  /// the timer can grow to, and a label chosen for "0:12" still fits at "12:00:00". The timer is
-  /// drawn over that space and never sizes the line itself: in a widget, timer text expands to
-  /// fill whatever width it's offered, so Apple recommends constraining it and aligning it with
-  /// `multilineTextAlignment`.
-  private func elapsed(label: LocalizedStringKey?) -> some View {
-    HStack(spacing: Self.spacing) {
-      if let label { Text(label) }
-      Text(verbatim: Self.widestTimer).monospacedDigit().fixedSize().hidden()
-        .overlay(alignment: .leading) {
-          Text(timerInterval: Self.elapsedInterval(since: sample), countsDown: false)
-            .monospacedDigit()
-            .multilineTextAlignment(.leading)
-            // Its space already fits its widest time, and timer text that may shrink has been
-            // reported to draw nothing in widgets.
-            .minimumScaleFactor(1)
-        }
-    }
+  /// the timer can grow to, and a label chosen for "0:12" still fits at "12:00:00". The line is
+  /// drawn over that space and never sizes itself: in a widget, timer text expands to fill
+  /// whatever width it's offered, so Apple recommends constraining it and aligning it with
+  /// `multilineTextAlignment`. The label and timer are one text, so they're centered together,
+  /// as the Last Updated time is.
+  private func elapsed(_ line: (Text) -> Text) -> some View {
+    let timer = Text(timerInterval: Self.elapsedInterval(since: sample), countsDown: false)
+    let timerLine = line(timer.monospacedDigit())
+    return line(Text(verbatim: Self.widestTimer).monospacedDigit()).fixedSize().hidden()
+      .overlay {
+        timerLine
+          .multilineTextAlignment(.center)
+          // Its space already fits its widest time, and timer text that may shrink has been
+          // reported to draw nothing in widgets.
+          .minimumScaleFactor(1)
+      }
   }
 }

@@ -608,6 +608,27 @@ struct AppearanceStoreTests {
         <= idealWidth(Text(verbatim: ActivityTimestamp.widestTimer)), "\(last)")
   }
 
+  @Test func elapsedLineIsCenteredLikeTheLastUpdatedTime() throws {
+    // The same space on each side of what the line draws, at a short time and past an hour.
+    for age: TimeInterval in [12, 3_723] {
+      let renderer = ImageRenderer(
+        content: ActivityTimestamp(sample: .now.addingTimeInterval(-age), mode: .elapsed)
+          .font(.caption2)
+          .frame(width: 300)
+          .environment(\.dynamicTypeSize, .large)
+          .environment(\.colorScheme, .light))
+      let pixels = try #require(renderer.renderedPixels)
+      let drawnColumns = (0..<pixels.width).filter { column in
+        (0..<pixels.height).contains { row in
+          pixels.bytes[(row * pixels.width + column) * 4 + 3] > 0
+        }
+      }
+      let leading = try #require(drawnColumns.first)
+      let trailing = pixels.width - 1 - (try #require(drawnColumns.last))
+      #expect(abs(leading - trailing) <= 2, "\(age): \(leading), \(trailing)")
+    }
+  }
+
   @Test func phonePreviewRendersDialChoicesAndReducedMotionFallback() throws {
     func render(_ value: AppearanceValues, reduceMotion: Bool = false) throws -> RenderedPixels {
       let renderer = ImageRenderer(
