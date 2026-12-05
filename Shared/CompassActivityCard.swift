@@ -436,9 +436,18 @@ struct ActivityTimestamp: View {
 
   /// The space between the label and the time.
   static let spacing: CGFloat = 4
-  /// The widest the elapsed timer gets. An ended Live Activity can stay on the Lock Screen for
-  /// hours, and the digits are monospaced.
+  /// How long the elapsed timer counts: a Live Activity stays on the Lock Screen for at most 12
+  /// hours, 8 while it runs and 4 after it ends.
+  static let longestElapsed: TimeInterval = 12 * 60 * 60
+  /// The widest the elapsed timer gets: it stops at `longestElapsed`, and the digits are
+  /// monospaced.
   static let widestTimer = "00:00:00"
+
+  /// The span the elapsed timer counts through. It has to end: a timer counting toward
+  /// `Date.distantFuture` can leave the whole Live Activity blank.
+  static func elapsedInterval(since sample: Date) -> ClosedRange<Date> {
+    sample...sample.addingTimeInterval(longestElapsed)
+  }
 
   var body: some View {
     switch mode {
@@ -468,8 +477,12 @@ struct ActivityTimestamp: View {
     VStack(spacing: 0) {
       HStack(spacing: Self.spacing) {
         if let label { Text(label) }
-        Text(timerInterval: sample...Date.distantFuture, countsDown: false)
-          .monospacedDigit().fixedSize()
+        Text(timerInterval: Self.elapsedInterval(since: sample), countsDown: false)
+          .monospacedDigit()
+          // The line around it may shrink, but a timer that may shrink can leave the whole Live
+          // Activity blank.
+          .minimumScaleFactor(1)
+          .fixedSize()
       }
       HStack(spacing: Self.spacing) {
         if let label { Text(label) }

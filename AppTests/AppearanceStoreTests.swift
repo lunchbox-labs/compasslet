@@ -577,6 +577,23 @@ struct AppearanceStoreTests {
     #expect(width <= Self.narrowestLine, "\(width)")
   }
 
+  @Test func elapsedTimerRunsAsLongAsALiveActivityShowsWithinItsMeasuredWidth() {
+    let sample = Date(timeIntervalSince1970: 100)
+    let interval = ActivityTimestamp.elapsedInterval(since: sample)
+    let span = interval.upperBound.timeIntervalSince(interval.lowerBound)
+    #expect(interval.lowerBound == sample)
+    // A Live Activity stays on the Lock Screen for at most 12 hours.
+    #expect(span >= 12 * 60 * 60)
+    // The line is measured once with the widest timer, and the system advances the timer
+    // without measuring it again, so its last time must fit that width.
+    let style = Duration.TimeFormatStyle(pattern: .hourMinuteSecond)
+      .locale(Locale(identifier: "en_US"))
+    let last = Duration.seconds(span).formatted(style)
+    #expect(
+      idealWidth(Text(verbatim: last))
+        <= idealWidth(Text(verbatim: ActivityTimestamp.widestTimer)), "\(last)")
+  }
+
   @Test func phonePreviewRendersDialChoicesAndReducedMotionFallback() throws {
     func render(_ value: AppearanceValues, reduceMotion: Bool = false) throws -> RenderedPixels {
       let renderer = ImageRenderer(
