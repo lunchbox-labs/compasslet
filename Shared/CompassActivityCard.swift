@@ -470,8 +470,8 @@ struct ActivityTimestamp: View {
   }
 
   /// The system advances the timer without a new layout, so the line is laid out with the widest
-  /// the timer can grow to, and a label chosen for "0:12" still fits at "12:00:00". The line is
-  /// drawn over that space and never sizes itself: in a widget, timer text expands to fill
+  /// the timer can grow to, and a label chosen for "0:12" still fits at "12:00:00". The visible
+  /// line is drawn over that space and never sizes it: in a widget, timer text expands to fill
   /// whatever width it's offered, so Apple recommends constraining it and aligning it with
   /// `multilineTextAlignment`. The label and timer are one text, so they're centered together,
   /// as the Last Updated time is.

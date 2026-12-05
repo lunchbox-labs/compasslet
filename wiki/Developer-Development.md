@@ -69,8 +69,8 @@ how far apart the CarPlay scene's disconnect and the car audio stopping arrive.
 With Last Updated set to Elapsed for both the Lock Screen and CarPlay (Settings ›
 Appearance › Live Activity, or Global Appearance), confirm that the Lock Screen,
 Dynamic Island and CarPlay Live Activity each show the reading with its timer
-counting; the system draws that timer, so simulator tests can't show how it lays out
-there. Confirm that
+counting, centered beneath it as the Time line is; the system draws that timer, so
+simulator tests can't show how it lays out there. Confirm that
 retained activity samples preserve their time and clear on interruption or teardown.
 iOS controls rendering; simulator success cannot establish in-car update cadence.
 

@@ -617,6 +617,7 @@ struct AppearanceStoreTests {
           .frame(width: 300)
           .environment(\.dynamicTypeSize, .large)
           .environment(\.colorScheme, .light))
+      renderer.scale = 3
       let pixels = try #require(renderer.renderedPixels)
       let drawnColumns = (0..<pixels.width).filter { column in
         (0..<pixels.height).contains { row in
@@ -625,7 +626,9 @@ struct AppearanceStoreTests {
       }
       let leading = try #require(drawnColumns.first)
       let trailing = pixels.width - 1 - (try #require(drawnColumns.last))
-      #expect(abs(leading - trailing) <= 2, "\(age): \(leading), \(trailing)")
+      // Within about a point and a half, which pixel rounding and the glyphs' side bearings
+      // can account for; a time left off center is out by at least a digit's width.
+      #expect(abs(leading - trailing) <= 5, "\(age): \(leading), \(trailing)")
     }
   }
 
