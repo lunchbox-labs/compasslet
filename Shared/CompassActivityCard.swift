@@ -443,8 +443,8 @@ struct ActivityTimestamp: View {
   /// monospaced.
   static let widestTimer = "00:00:00"
 
-  /// The span the elapsed timer counts through. It has to end: a timer counting toward
-  /// `Date.distantFuture` can leave the whole Live Activity blank.
+  /// The span the elapsed timer counts through. It ends, unlike one counting toward
+  /// `Date.distantFuture`, so the timer never shows more than `widestTimer` leaves room for.
   static func elapsedInterval(since sample: Date) -> ClosedRange<Date> {
     sample...sample.addingTimeInterval(longestElapsed)
   }
@@ -471,24 +471,22 @@ struct ActivityTimestamp: View {
     }
   }
 
-  /// The system advances the timer without a new layout, so the line is measured with the
-  /// widest the timer can grow to, and a label chosen for "0:12" still fits at "10:00:00".
+  /// The system advances the timer without a new layout, so the line is laid out with the widest
+  /// the timer can grow to, and a label chosen for "0:12" still fits at "12:00:00". The timer is
+  /// drawn over that space and never sizes the line itself: in a Live Activity, the system draws
+  /// the timer, and timer text there can claim more width than it shows.
   private func elapsed(label: LocalizedStringKey?) -> some View {
-    VStack(spacing: 0) {
-      HStack(spacing: Self.spacing) {
-        if let label { Text(label) }
-        Text(timerInterval: Self.elapsedInterval(since: sample), countsDown: false)
-          .monospacedDigit()
-          // The line around it may shrink, but a timer that may shrink can leave the whole Live
-          // Activity blank.
-          .minimumScaleFactor(1)
-          .fixedSize()
-      }
-      HStack(spacing: Self.spacing) {
-        if let label { Text(label) }
-        Text(verbatim: Self.widestTimer).monospacedDigit().fixedSize()
-      }
-      .hidden().frame(height: 0)
+    HStack(spacing: Self.spacing) {
+      if let label { Text(label) }
+      Text(verbatim: Self.widestTimer).monospacedDigit().fixedSize().hidden()
+        .overlay(alignment: .leading) {
+          Text(timerInterval: Self.elapsedInterval(since: sample), countsDown: false)
+            .monospacedDigit()
+            .multilineTextAlignment(.leading)
+            // Its space already fits its widest time, and timer text that may shrink has been
+            // reported to draw nothing in widgets.
+            .minimumScaleFactor(1)
+        }
     }
   }
 }

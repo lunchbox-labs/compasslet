@@ -577,18 +577,30 @@ struct AppearanceStoreTests {
     #expect(width <= Self.narrowestLine, "\(width)")
   }
 
-  @Test func elapsedTimerRunsAsLongAsALiveActivityShowsWithinItsMeasuredWidth() {
-    let sample = Date(timeIntervalSince1970: 100)
-    let interval = ActivityTimestamp.elapsedInterval(since: sample)
-    let span = interval.upperBound.timeIntervalSince(interval.lowerBound)
-    #expect(interval.lowerBound == sample)
-    // A Live Activity stays on the Lock Screen for at most 12 hours.
-    #expect(span >= 12 * 60 * 60)
-    // The line is measured once with the widest timer, and the system advances the timer
-    // without measuring it again, so its last time must fit that width.
+  @Test func elapsedTimerStopsWithinTheWidthItsLineLeavesIt() throws {
+    func render(age: TimeInterval) throws -> RenderedPixels {
+      var appearance = AppearanceValues()
+      appearance.lockScreenTimestamp = .elapsed
+      let state = CompassActivityAttributes.ContentState(
+        bearing: 45, status: .usable, sampleTime: .now.addingTimeInterval(-age), expiry: nil,
+        appearance: appearance)
+      let renderer = ImageRenderer(
+        content: CompassActivityCard(state: state)
+          .frame(width: 380)
+          .environment(\.dynamicTypeSize, .large)
+          .environment(\.colorScheme, .light))
+      return try #require(renderer.renderedPixels)
+    }
+    // A Live Activity stays on the Lock Screen for at most 12 hours, so the timers of older
+    // readings have stopped, at the same time.
+    #expect(try render(age: 13 * 60 * 60) == render(age: 40 * 60 * 60))
+    // The line is laid out once with the widest timer, and the system advances the timer
+    // without laying it out again, so the time it stops at must fit that width.
+    let interval = ActivityTimestamp.elapsedInterval(since: .now)
     let style = Duration.TimeFormatStyle(pattern: .hourMinuteSecond)
       .locale(Locale(identifier: "en_US"))
-    let last = Duration.seconds(span).formatted(style)
+    let last = Duration.seconds(interval.upperBound.timeIntervalSince(interval.lowerBound))
+      .formatted(style)
     #expect(
       idealWidth(Text(verbatim: last))
         <= idealWidth(Text(verbatim: ActivityTimestamp.widestTimer)), "\(last)")
