@@ -436,9 +436,18 @@ struct ActivityTimestamp: View {
 
   /// The space between the label and the time.
   static let spacing: CGFloat = 4
-  /// The widest the elapsed timer gets. An ended Live Activity can stay on the Lock Screen for
-  /// hours, and the digits are monospaced.
+  /// How long the elapsed timer counts: a Live Activity stays on the Lock Screen for at most 12
+  /// hours, 8 while it runs and 4 after it ends.
+  static let longestElapsed: TimeInterval = 12 * 60 * 60
+  /// The widest the elapsed timer gets: it stops at `longestElapsed`, and the digits are
+  /// monospaced.
   static let widestTimer = "00:00:00"
+
+  /// The span the elapsed timer counts through. It ends, unlike one counting toward
+  /// `Date.distantFuture`, so the timer never shows more than `widestTimer` leaves room for.
+  static func elapsedInterval(since sample: Date) -> ClosedRange<Date> {
+    sample...sample.addingTimeInterval(longestElapsed)
+  }
 
   var body: some View {
     switch mode {
@@ -462,20 +471,23 @@ struct ActivityTimestamp: View {
     }
   }
 
-  /// The system advances the timer without a new layout, so the line is measured with the
-  /// widest the timer can grow to, and a label chosen for "0:12" still fits at "10:00:00".
+  /// The system advances the timer without a new layout, so the line is laid out with the widest
+  /// the timer can grow to, and a label chosen for "0:12" still fits at "12:00:00". The timer is
+  /// drawn over that space and never sizes the line itself: in a widget, timer text expands to
+  /// fill whatever width it's offered, so Apple recommends constraining it and aligning it with
+  /// `multilineTextAlignment`.
   private func elapsed(label: LocalizedStringKey?) -> some View {
-    VStack(spacing: 0) {
-      HStack(spacing: Self.spacing) {
-        if let label { Text(label) }
-        Text(timerInterval: sample...Date.distantFuture, countsDown: false)
-          .monospacedDigit().fixedSize()
-      }
-      HStack(spacing: Self.spacing) {
-        if let label { Text(label) }
-        Text(verbatim: Self.widestTimer).monospacedDigit().fixedSize()
-      }
-      .hidden().frame(height: 0)
+    HStack(spacing: Self.spacing) {
+      if let label { Text(label) }
+      Text(verbatim: Self.widestTimer).monospacedDigit().fixedSize().hidden()
+        .overlay(alignment: .leading) {
+          Text(timerInterval: Self.elapsedInterval(since: sample), countsDown: false)
+            .monospacedDigit()
+            .multilineTextAlignment(.leading)
+            // Its space already fits its widest time, and timer text that may shrink has been
+            // reported to draw nothing in widgets.
+            .minimumScaleFactor(1)
+        }
     }
   }
 }
