@@ -45,8 +45,8 @@ final class CompassDiagnostics: Observable, Sendable {
     case unavailable, database
     var errorDescription: String? {
       switch self {
-      case .unavailable: "Diagnostics are unavailable. The app’s storage couldn’t be opened."
-      case .database: "The local diagnostics store could not be read or written."
+      case .unavailable: "Diagnostics are unavailable. Close and reopen Compasslet to try again."
+      case .database: "Compasslet couldn’t update its diagnostic logs."
       }
     }
   }

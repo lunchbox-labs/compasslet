@@ -79,7 +79,7 @@ struct DiagnosticsSettingsSection: View {
 
   private func removeExport() {
     do { try deleteExport() } catch {
-      self.error = "The temporary diagnostics export could not be removed."
+      self.error = "Compasslet couldn’t delete its copy of the exported diagnostics."
     }
   }
 

@@ -17,6 +17,4 @@ Start Live Activity shortcut fixes: it no longer ends a Live Activity that's wor
 
 If location stops while Compasslet is open on CarPlay, the Live Activity now ends shortly after you switch to another CarPlay app or disconnect, instead of staying on without new directions.
 
-The Live Activity skips needless updates while it waits for a travel direction.
-
 Tidier appearance reset buttons in Settings.
