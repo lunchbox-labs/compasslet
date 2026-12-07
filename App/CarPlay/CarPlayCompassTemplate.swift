@@ -19,19 +19,13 @@ final class CarPlayCompassTemplate {
   /// Renders for the car display described by `traits`, which CarPlay supplies per connection.
   func update(_ value: CarPlayPresentation, traits: UITraitCollection) {
     rendered = (value, traits)
-    let title: String
-    let subtitle: String?
-    if let timestamp = value.sampleTimestamp {
-      title = value.bearing
-      subtitle = "Updated \(timestamp.formatted(date: .omitted, time: .standard))"
-    } else {
-      title = value.bearing
-      subtitle = nil
+    let subtitle = value.sampleTimestamp.map {
+      "Updated \($0.formatted(date: .omitted, time: .standard))"
     }
     template.listHeader = CPListTemplateDetailsHeader(
       thumbnail: CPThumbnailImage(
         image: Self.dialImage(course: value.courseDegrees, traits: traits)),
-      title: title, subtitle: subtitle,
+      title: value.bearing, subtitle: subtitle,
       bodyVariants: [NSAttributedString(string: value.status)], actionButtons: [])
   }
 

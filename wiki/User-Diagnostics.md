@@ -8,6 +8,6 @@ Turning Debug Mode off stops collection, clears stored logs and hides both
 buttons. Export first if you want to keep a copy. Files already saved or shared
 elsewhere are outside the app’s control.
 
-Logs contain timing events for the Live Activity and Compasslet on CarPlay,
-not coordinates or bearings. Compasslet deletes its own copy of an exported log
-when the share sheet closes.
+Logs stay on your iPhone until you export them. They contain timing events for
+the Live Activity and Compasslet on CarPlay, not coordinates or bearings.
+Compasslet deletes its own copy of an exported log when the share sheet closes.

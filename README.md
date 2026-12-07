@@ -11,8 +11,9 @@ See your direction on iPhone and while driving with CarPlay.
 Requires iOS 27 or later. The phone compass points relative to magnetic north;
 nearby magnets and metal can affect accuracy. CarPlay shows travel relative to
 true north, including reverse movement, rather than where a stationary car points.
-CarPlay shows a new direction every 10 seconds; iOS controls when the Live Activity is displayed.
-Ordinary Home Screen and Lock Screen widgets are not included.
+While you're moving, CarPlay shows a new direction every 10 seconds; iOS controls
+when the Live Activity is displayed. Ordinary Home Screen and Lock Screen widgets
+are not included.
 
 ## Documentation
 

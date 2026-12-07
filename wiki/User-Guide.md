@@ -11,8 +11,9 @@ See your direction on iPhone and while driving with CarPlay.
 Requires iOS 27 or later. The phone compass points relative to magnetic north;
 nearby magnets and metal can affect accuracy. CarPlay shows travel relative to
 true north, including reverse movement, rather than where a stationary car points.
-CarPlay shows a new direction every 10 seconds; iOS controls when the Live Activity is displayed.
-Ordinary Home Screen and Lock Screen widgets are not included.
+While you're moving, CarPlay shows a new direction every 10 seconds; iOS controls
+when the Live Activity is displayed. Ordinary Home Screen and Lock Screen widgets
+are not included.
 
 ## Using CarPlay
 
@@ -31,13 +32,13 @@ Settings › Live Activity › Auto-Stop; see [Live Activity Settings](#live-act
 and after the Start Live Activity action's Wait Time, 15 minutes by default, when you start the
 Live Activity from Shortcuts or Siri unless Compasslet sees CarPlay (change this on the action
 in the Shortcuts app; see [Start Live Activity Wait Time](#start-live-activity-wait-time)).
-Compasslet sees CarPlay when you open it on CarPlay or something plays through the car. For
-drives where neither happens, the Live Activity also keeps running
+Compasslet sees CarPlay once you've opened it on CarPlay, or while something plays through the
+car. For drives where neither happens, the Live Activity also keeps running
 [while you drive](#while-you-drive), and a parked start from a CarPlay automation gets the full
-wait. While the Live Activity runs without CarPlay, the compass screen's stop button ends it. Dismissing the Live Activity stops location use unless Compasslet
-is connected on CarPlay. To show it again, tap Start Live Activity in Compasslet or run the
-Start Live Activity shortcut. If it ended rather than being dismissed, opening Compasslet on
-CarPlay starts it again.
+wait. While the Live Activity runs without CarPlay, the compass screen's stop button ends it.
+Dismissing the Live Activity stops location use unless Compasslet is connected on CarPlay. To
+show it again, tap Start Live Activity in Compasslet or run the Start Live Activity shortcut. If
+it ended rather than being dismissed, opening Compasslet on CarPlay starts it again.
 
 ### While You Drive
 
