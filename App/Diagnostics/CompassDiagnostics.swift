@@ -45,8 +45,8 @@ final class CompassDiagnostics: Observable, Sendable {
     case unavailable, database
     var errorDescription: String? {
       switch self {
-      case .unavailable: "Diagnostics are unavailable on this iPhone right now."
-      case .database: "Compasslet couldn’t save or read its diagnostic logs."
+      case .unavailable: "Diagnostics are unavailable. Close and reopen Compasslet to try again."
+      case .database: "Compasslet couldn’t update its diagnostic logs."
       }
     }
   }
