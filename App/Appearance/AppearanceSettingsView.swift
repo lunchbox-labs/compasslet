@@ -12,7 +12,7 @@ struct AppearanceSettingsView: View {
           NavigationLink(surface.title) { AppearanceDetailView(surface: surface) }
         }
       } header: {
-        Text("Surfaces")
+        Text("Individual Settings")
       } footer: {
         Text("The Compasslet app on CarPlay doesn’t use these settings.")
       }
@@ -91,7 +91,7 @@ struct AppearanceDetailView: View {
           Text("Readout")
         } footer: {
           if value.readoutMode == nil {
-            Text("This saved appearance hides the readout. Choose a mode to show it.")
+            Text("The readout is hidden. Choose Direction, Degrees or Both to show it.")
           } else if surface != .phone, value.readoutMode == .both {
             Text("The Dynamic Island has room for only one. Choose which one shows.")
           }

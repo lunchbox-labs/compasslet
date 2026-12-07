@@ -347,10 +347,10 @@ final class CarPlayPresentationTests: XCTestCase {
     let car = UITraitCollection(displayScale: 2)
     screen.update(dialValue(59, at: now), traits: car)
     let header = try XCTUnwrap(screen.template.listHeader)
-    XCTAssertEqual(header.title, "Sampled 59° NE")
+    XCTAssertEqual(header.title, "59° NE")
     XCTAssertEqual(
-      header.subtitle, now.formatted(date: .omitted, time: .standard))
-    XCTAssertEqual(header.bodyVariants.map(\.string), ["Updates limited to once every 10 seconds"])
+      header.subtitle, "Updated \(now.formatted(date: .omitted, time: .standard))")
+    XCTAssertEqual(header.bodyVariants.map(\.string), ["Updates every 10 seconds"])
     XCTAssertTrue(header.actionButtons.isEmpty)
     XCTAssertTrue(screen.template.sections.isEmpty)
     XCTAssertFalse(screen.template.showsSpinnerWhileEmpty)

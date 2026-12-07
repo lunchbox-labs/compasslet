@@ -22,8 +22,8 @@ final class CarPlayCompassTemplate {
     let title: String
     let subtitle: String?
     if let timestamp = value.sampleTimestamp {
-      title = "Sampled \(value.bearing)"
-      subtitle = timestamp.formatted(date: .omitted, time: .standard)
+      title = value.bearing
+      subtitle = "Updated \(timestamp.formatted(date: .omitted, time: .standard))"
     } else {
       title = value.bearing
       subtitle = nil

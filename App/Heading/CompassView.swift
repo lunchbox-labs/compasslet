@@ -370,7 +370,7 @@ struct CompassView: View {
             Text(compass.status.title).font(.headline)
           }
           .frame(minHeight: 44)
-          .accessibilityHint("Shows heading status and available recovery actions")
+          .accessibilityHint("Shows what’s happening and what to do")
         }
         if compass.status == .denied, let url = URL(string: UIApplication.openSettingsURLString) {
           // Links draw in the system blue (4.0:1 on white), not the accent, unless told.
@@ -407,7 +407,7 @@ struct CompassView: View {
         }
         .frame(minHeight: 44)
         .accessibilityLabel(compass.status.title)
-        .accessibilityHint("Shows heading status and available recovery actions")
+        .accessibilityHint("Shows what’s happening and what to do")
       }
       if let notice = drive.setupStatus.notice {
         Button(action: { locationNoticeTapped() }) {

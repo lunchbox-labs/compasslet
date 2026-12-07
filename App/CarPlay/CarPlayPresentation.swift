@@ -37,7 +37,7 @@ struct CarPlayPresentation: Equatable {
           sampleTimestamp = sample.timestamp
           let degrees = sample.angle.roundedDegrees
           bearing = "\(degrees)° \(CompassPoint(angle: sample.angle).abbreviation)"
-          status = "Updates limited to once every 10 seconds"
+          status = "Updates every 10 seconds"
         } else {
           status = "Direction unavailable"
         }

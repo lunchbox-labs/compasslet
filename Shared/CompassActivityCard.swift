@@ -384,7 +384,7 @@ struct CompassActivityView: View {
     let presentation = CompassActivityReading(state: state, isStale: isStale)
     let summary: Text
     if presentation.reading != nil, let sample = state.sampleTime {
-      summary = Text("\(presentation.spokenDescription), sampled \(sample, style: .time).")
+      summary = Text("\(presentation.spokenDescription), updated \(sample, style: .time).")
     } else {
       summary = Text("\(presentation.spokenDescription).")
     }
