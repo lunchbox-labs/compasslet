@@ -93,7 +93,10 @@ need no heartbeat. No prior-drive reading is restored.
 ## Storage
 
 Appearance settings are saved in the `group.dev.lunchbox-labs.carplay-compass` App Group's
-defaults suite. Only the app reads and writes it; the Live Activity gets its appearance from the
+defaults suite. They hold the theme and one set of values each for the In-App Compass and
+the Live Activity. Earlier versions saved shared values under `global`, which a surface followed
+until it saved its own; `AppearancePreferences` reads those for a surface with no values of its
+own, and the next change saves the settings without them. Only the app reads and writes it; the Live Activity gets its appearance from the
 activity's content state, and diagnostics live in the app's Application Support
 ([State Machines](Developer-State-Machines#diagnostics)). The first time
 the app opens its diagnostics store, it also deletes an older diagnostics folder from the group's

@@ -62,6 +62,11 @@ import Testing
     #expect(hidden.values(for: surface).showDirection)
     #expect(!hidden.values(for: surface).showDegrees)
   }
+  // A phone that had hidden its own readout keeps it hidden.
+  let hiddenPhone = AppearancePreferences.decode(
+    Data(#"{"global":{},"phone":{"showDirection":false,"showDegrees":false}}"#.utf8))
+  #expect(!hiddenPhone.values(for: .phone).hasReadout)
+  #expect(hiddenPhone.values(for: .activity) == AppearanceValues())
   // Once saved again, the shared values are gone and each surface holds what it showed.
   let saved = try JSONEncoder().encode(preferences)
   let keys = try #require(JSONSerialization.jsonObject(with: saved) as? [String: Any])

@@ -41,6 +41,8 @@ struct AppearanceSettingsView: View {
 struct AppearanceDetailView: View {
   let surface: AppearanceSurface
   private let store = AppearanceStore.shared
+  /// When the Live Activity examples' sample reading was taken, the same for both cards.
+  @State private var sampleTime = Date.now.addingTimeInterval(-12)
 
   private var value: AppearanceValues { store.preferences.values(for: surface) }
 
@@ -159,15 +161,21 @@ struct AppearanceDetailView: View {
     timestamp: WritableKeyPath<AppearanceValues, ActivityTimestampMode>, footer: String
   ) -> some View {
     Section {
-      ActivityCardPreview(presentation: presentation, appearance: value)
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(title) Example")
+      LiveActivityExample(
+        presentation: presentation,
+        state: .init(
+          bearing: 45, status: .usable, sampleTime: sampleTime, expiry: nil, appearance: value)
+      )
+      .frame(maxWidth: .infinity)
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel("\(title) Example")
       Picker("Last Updated", selection: binding(timestamp)) {
         Text("Hidden").tag(ActivityTimestampMode.hidden)
         Text("Time").tag(ActivityTimestampMode.time)
         Text("Elapsed").tag(ActivityTimestampMode.elapsed)
       }
+      // Both cards have a Last Updated row, so each says which card it belongs to.
+      .accessibilityLabel("\(title) Last Updated")
     } header: {
       Text(title)
     } footer: {
@@ -415,21 +423,6 @@ struct AppearancePreview: View {
     .exampleCard()
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(accessibilityDescription)
-  }
-}
-
-/// One of the Live Activity's cards as the settings leave it, with a sample reading.
-private struct ActivityCardPreview: View {
-  let presentation: LiveActivityExample.Presentation
-  let appearance: AppearanceValues
-  @State private var sampleTime = Date.now.addingTimeInterval(-12)
-
-  var body: some View {
-    LiveActivityExample(
-      presentation: presentation,
-      state: .init(
-        bearing: 45, status: .usable, sampleTime: sampleTime, expiry: nil,
-        appearance: appearance.requiringReadout()))
   }
 }
 
