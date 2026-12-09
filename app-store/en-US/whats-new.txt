@@ -17,4 +17,4 @@ Start Live Activity shortcut fixes: it no longer ends a Live Activity that's wor
 
 If location stops while Compasslet is open on CarPlay, the Live Activity now ends shortly after you switch to another CarPlay app or disconnect, instead of staying on without new directions.
 
-Tidier appearance reset buttons in Settings.
+Appearance settings are now grouped by where they show. In-App Compass and Live Activity each have their own page with only the settings they use, and the Live Activity page shows its Lock Screen and CarPlay cards. Global Appearance is gone, and your choices carry over.

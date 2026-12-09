@@ -32,10 +32,10 @@ struct AppearanceStoreTests {
       (390.0, .large, true, false),
     ] {
       store.update { preferences in
-        var value = preferences.effective(for: .phone)
+        var value = preferences.values(for: .phone)
         value.showDirection = !hidden
         value.showDegrees = !hidden
-        preferences.setOverride(value, for: .phone)
+        preferences.setValues(value, for: .phone)
       }
       let host = UIHostingController(
         rootView: Form {
@@ -76,7 +76,7 @@ struct AppearanceStoreTests {
         #expect(abs(readout.bounds.width - reference.bounds.width) < 1)
         #expect(readout.bounds.width > 0)
       }
-      #expect(store.preferences.effective(for: .phone).hasReadout == !hidden)
+      #expect(store.preferences.values(for: .phone).hasReadout == !hidden)
     }
   }
 
@@ -635,7 +635,7 @@ struct AppearanceStoreTests {
   @Test func phonePreviewRendersDialChoicesAndReducedMotionFallback() throws {
     func render(_ value: AppearanceValues, reduceMotion: Bool = false) throws -> RenderedPixels {
       let renderer = ImageRenderer(
-        content: AppearancePreview(surface: .phone, appearance: value, reduceMotion: reduceMotion)
+        content: AppearancePreview(appearance: value, reduceMotion: reduceMotion)
           .frame(width: 280)
           .environment(\.dynamicTypeSize, .large)
           .environment(\.colorScheme, .light))
@@ -671,36 +671,30 @@ struct AppearanceStoreTests {
     defer { defaults.removePersistentDomain(forName: name) }
     let store = AppearanceStore(defaults: defaults)
     store.update { preferences in
-      var hidden = preferences.effective(for: .phone)
+      var hidden = preferences.values(for: .phone)
       hidden.showDirection = false
       hidden.showDegrees = false
       hidden.rotation = .arrow
-      preferences.setOverride(hidden, for: .phone)
+      preferences.setValues(hidden, for: .phone)
     }
     let phone = AppearanceReadoutControl(surface: .phone, store: store)
     #expect(phone.selection == nil)
-    #expect(!AppearanceStore.read(from: defaults).effective(for: .phone).hasReadout)
+    #expect(!AppearanceStore.read(from: defaults).values(for: .phone).hasReadout)
     for mode in ReadoutMode.allCases {
       phone.select(mode)
       #expect(phone.selection == mode)
       let saved = AppearanceStore.read(from: defaults)
-      #expect(saved.effective(for: .phone).readoutMode == mode)
-      #expect(saved.effective(for: .phone).rotation == .arrow)
-      #expect(saved.global.readoutMode == .both)
-      #expect(saved.usesGlobal(for: .activity))
+      #expect(saved.values(for: .phone).readoutMode == mode)
+      #expect(saved.values(for: .phone).rotation == .arrow)
+      #expect(saved.values(for: .activity) == AppearanceValues())
     }
-    let global = AppearanceReadoutControl(surface: nil, store: store)
     let activity = AppearanceReadoutControl(surface: .activity, store: store)
-    global.select(.degrees)
+    activity.select(.degrees)
     #expect(activity.selection == .degrees)
     #expect(phone.selection == .both)
-    store.update { $0.setUsesGlobal(true, for: .phone) }
-    #expect(phone.selection == .degrees)
-    global.select(.direction)
+    phone.select(.direction)
     #expect(phone.selection == .direction)
-    activity.select(.both)
-    #expect(activity.selection == .both)
-    #expect(global.selection == .direction)
+    #expect(activity.selection == .degrees)
   }
 
   @Test func editorSelectionsPersistImmediatelyAndReadCurrentStoreValues() throws {
@@ -708,46 +702,43 @@ struct AppearanceStoreTests {
     let defaults = try #require(UserDefaults(suiteName: name))
     defer { defaults.removePersistentDomain(forName: name) }
     let store = AppearanceStore(defaults: defaults)
-    let global = AppearanceOptionEditor(surface: nil, option: .minorTicks, store: store)
-    let phone = AppearanceOptionEditor(surface: .phone, option: .rotation, store: store)
-    global.binding(\.minorTicks).wrappedValue = .five
-    #expect(phone.value.minorTicks == .five)
-    #expect(store.preferences.usesGlobal(for: .phone))
-    phone.binding(\.rotation).wrappedValue = .arrow
-    phone.binding(\.cardinalLabels).wrappedValue = .outside
-    phone.binding(\.reducedMotionDial).wrappedValue = .rotatingDial
+    let ticks = AppearanceOptionEditor(option: .minorTicks, store: store)
+    let rotation = AppearanceOptionEditor(option: .rotation, store: store)
+    ticks.binding(\.minorTicks).wrappedValue = .five
+    #expect(rotation.value.minorTicks == .five)
+    rotation.binding(\.rotation).wrappedValue = .arrow
+    rotation.binding(\.cardinalLabels).wrappedValue = .outside
+    rotation.binding(\.reducedMotionDial).wrappedValue = .rotatingDial
     let saved = AppearanceStore.read(from: defaults)
-    #expect(saved.effective(for: .phone).rotation == .arrow)
-    #expect(saved.effective(for: .phone).cardinalLabels == .outside)
-    #expect(saved.effective(for: .phone).reducedMotionDial == .rotatingDial)
-    #expect(saved.effective(for: .phone).minorTicks == .five)
-    #expect(saved.global.rotation == .dial)
-    #expect(saved.usesGlobal(for: .activity))
-    global.binding(\.minorTicks).wrappedValue = .eight
-    #expect(phone.value.minorTicks == .five)
-    store.update { $0.setUsesGlobal(true, for: .phone) }
-    #expect(phone.value.minorTicks == .eight)
-    #expect(phone.value.rotation == .dial)
+    #expect(saved.values(for: .phone).rotation == .arrow)
+    #expect(saved.values(for: .phone).cardinalLabels == .outside)
+    #expect(saved.values(for: .phone).reducedMotionDial == .rotatingDial)
+    #expect(saved.values(for: .phone).minorTicks == .five)
+    // The dial belongs to the In-App Compass, so the Live Activity's values stay as they were.
+    #expect(saved.values(for: .activity) == AppearanceValues())
     // A binding made before a later store update must preserve the newer fields.
-    let labels = phone.binding(\.cardinalLabels)
-    global.binding(\.minorTicks).wrappedValue = .none
+    let labels = rotation.binding(\.cardinalLabels)
+    ticks.binding(\.minorTicks).wrappedValue = .none
     labels.wrappedValue = .hidden
-    #expect(phone.value.minorTicks == .none)
-    #expect(phone.value.cardinalLabels == .hidden)
+    #expect(rotation.value.minorTicks == .none)
+    #expect(rotation.value.cardinalLabels == .hidden)
+    #expect(rotation.value.rotation == .arrow)
+    store.update { $0.reset(.phone) }
+    #expect(rotation.value == AppearanceValues())
     #expect(AppearanceStore(defaults: defaults).preferences == store.preferences)
   }
 
-  @Test func savesOverridesAndPreservesUnchangedPreferences() throws {
+  @Test func savesChangesAndPreservesUnchangedPreferences() throws {
     let name = "appearance-tests-\(UUID())"
     let defaults = try #require(UserDefaults(suiteName: name))
     defer { defaults.removePersistentDomain(forName: name) }
     let store = AppearanceStore(defaults: defaults)
     store.update { preferences in
-      var activity = preferences.effective(for: .activity)
+      var activity = preferences.values(for: .activity)
       activity.showDegrees = false
-      preferences.setOverride(activity, for: .activity)
+      preferences.setValues(activity, for: .activity)
     }
-    #expect(!AppearanceStore.read(from: defaults).effective(for: .activity).showDegrees)
+    #expect(!AppearanceStore.read(from: defaults).values(for: .activity).showDegrees)
     let saved = store.preferences
     store.update { _ in }
     #expect(store.preferences == saved)

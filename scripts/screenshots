@@ -81,7 +81,7 @@ TOUR = ("tour-welcome", "tour-live-activity-button", "tour-live-activity-button-
 COMPASS_WITH_LIVE_ACTIVITY_BUTTON = "compass-live-activity-start"
 # The button's tip, shown the first time CarPlay connects after the tour.
 LIVE_ACTIVITY_TIP = "compass-live-activity-tip"
-APPEARANCE_PAGES = ("settings-appearance", "settings-appearance-global",
+APPEARANCE_PAGES = ("settings-appearance",
                     "settings-appearance-iphone", "settings-appearance-live-activity",
                     "settings-appearance-minor-ticks", "settings-appearance-cardinal-labels",
                     "settings-appearance-rotation", "settings-appearance-reduce-motion")

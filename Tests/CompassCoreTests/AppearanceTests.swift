@@ -2,98 +2,94 @@ import CompassCore
 import Foundation
 import Testing
 
-@Test func appearanceOverridesCopyCurrentGlobalsAndDiscardOldCustomizations() {
+@Test func eachSurfaceKeepsItsOwnValuesAndResetsAlone() {
   var preferences = AppearancePreferences()
-  var global = preferences.global
-  global.showDegrees = false
-  preferences.setGlobal(global)
-  #expect(preferences.effective(for: .phone).showDegrees == false)
-  preferences.setUsesGlobal(false, for: .phone)
-  var phone = preferences.effective(for: .phone)
+  #expect(preferences.values(for: .phone) == AppearanceValues())
+  #expect(preferences.values(for: .activity) == AppearanceValues())
+  var phone = preferences.values(for: .phone)
   phone.rotation = .arrow
-  preferences.setOverride(phone, for: .phone)
-  global.showDegrees = true
-  global.cardinalLabels = .outside
-  preferences.setGlobal(global)
-  #expect(preferences.effective(for: .phone).cardinalLabels != .outside)
-  #expect(preferences.effective(for: .activity).cardinalLabels == .outside)
-  preferences.setUsesGlobal(true, for: .phone)
-  #expect(preferences.effective(for: .phone) == preferences.global)
-  preferences.setUsesGlobal(false, for: .phone)
-  #expect(preferences.effective(for: .phone) == preferences.global)
-}
-
-@Test func dialOverridesCanHideBothButGlobalAndActivityKeepAReading() {
-  var preferences = AppearancePreferences()
-  var hidden = preferences.global
-  hidden.showDirection = false
-  hidden.showDegrees = false
-  preferences.setGlobal(hidden)
-  #expect(preferences.global.showDirection)
-  preferences.setOverride(hidden, for: .phone)
-  #expect(!preferences.effective(for: .phone).hasReadout)
-  preferences.setOverride(hidden, for: .activity)
-  #expect(preferences.effective(for: .activity).showDirection)
-  #expect(!preferences.effective(for: .activity).showDegrees)
-}
-
-@Test func valuesWithoutASurfaceReadAndWriteTheGlobalValues() {
-  var preferences = AppearancePreferences()
-  var phone = preferences.global
-  phone.rotation = .arrow
-  preferences.setOverride(phone, for: .phone)
-  var global = preferences.values(for: nil)
-  #expect(global == preferences.global)
-  #expect(global.rotation == .dial)
-  global.cardinalLabels = .outside
-  global.showDirection = false
-  global.showDegrees = false
-  preferences.setValues(global, for: nil)
-  #expect(preferences.values(for: nil) == preferences.global)
-  #expect(preferences.global.cardinalLabels == .outside)
-  #expect(preferences.global.showDirection)
-  #expect(!preferences.global.showDegrees)
+  phone.showDegrees = false
+  preferences.setValues(phone, for: .phone)
   #expect(preferences.values(for: .phone) == phone)
-  #expect(preferences.values(for: .activity) == preferences.effective(for: .activity))
-  #expect(preferences.values(for: .activity).cardinalLabels == .outside)
+  #expect(preferences.values(for: .activity) == AppearanceValues())
+  var activity = preferences.values(for: .activity)
+  activity.lockScreenTimestamp = .elapsed
+  preferences.setValues(activity, for: .activity)
+  preferences.theme = .dark
+  preferences.reset(.phone)
+  #expect(preferences.values(for: .phone) == AppearanceValues())
+  #expect(preferences.values(for: .activity) == activity)
+  #expect(preferences.theme == .dark)
+  preferences.reset(.activity)
+  #expect(preferences.values(for: .activity) == AppearanceValues())
 }
 
-@Test func valuesForASurfaceReadAndWriteItsOverride() {
+@Test func thePhoneCanHideItsReadoutButTheActivityKeepsAReading() {
   var preferences = AppearancePreferences()
-  var hidden = preferences.values(for: .phone)
+  var hidden = AppearanceValues()
   hidden.showDirection = false
   hidden.showDegrees = false
   preferences.setValues(hidden, for: .phone)
-  #expect(!preferences.usesGlobal(for: .phone))
-  #expect(preferences.values(for: .phone) == hidden)
+  #expect(!preferences.values(for: .phone).hasReadout)
   preferences.setValues(hidden, for: .activity)
   #expect(preferences.values(for: .activity) == hidden.requiringReadout())
-  #expect(preferences.values(for: nil) == AppearanceValues())
+  #expect(preferences.values(for: .activity).showDirection)
+  #expect(!preferences.values(for: .activity).showDegrees)
+}
+
+@Test func surfacesSavedFollowingSharedValuesKeepTheirLook() throws {
+  // Earlier versions saved shared values under "global", and a surface's own values only once
+  // it stopped following them.
+  let shared = Data(#"{"global":{"showDegrees":false,"minorTicks":8},"theme":"dark"}"#.utf8)
+  let following = AppearancePreferences.decode(shared)
+  for surface in AppearanceSurface.allCases {
+    #expect(!following.values(for: surface).showDegrees)
+    #expect(following.values(for: surface).minorTicks == .eight)
+  }
+  #expect(following.theme == .dark)
+  let mixed = Data(
+    #"{"global":{"showDegrees":false,"labels":"outside"},"phone":{"rotation":"arrow"}}"#.utf8)
+  let preferences = AppearancePreferences.decode(mixed)
+  #expect(preferences.values(for: .phone).rotation == .arrow)
+  #expect(preferences.values(for: .phone).showDegrees)
+  #expect(preferences.values(for: .phone).cardinalLabels == .inside)
+  #expect(!preferences.values(for: .activity).showDegrees)
+  #expect(preferences.values(for: .activity).cardinalLabels == .outside)
+  // Shared values with the readout hidden showed a direction on every surface that followed them.
+  let hidden = AppearancePreferences.decode(
+    Data(#"{"global":{"showDirection":false,"showDegrees":false}}"#.utf8))
+  for surface in AppearanceSurface.allCases {
+    #expect(hidden.values(for: surface).showDirection)
+    #expect(!hidden.values(for: surface).showDegrees)
+  }
+  // Once saved again, the shared values are gone and each surface holds what it showed.
+  let saved = try JSONEncoder().encode(preferences)
+  let keys = try #require(JSONSerialization.jsonObject(with: saved) as? [String: Any])
+  #expect(keys["global"] == nil)
+  #expect(AppearancePreferences.decode(saved) == preferences)
 }
 
 @Test func appearanceRoundTripAndMalformedStorageRecovery() throws {
   var preferences = AppearancePreferences()
-  var custom = preferences.global
+  var custom = preferences.values(for: .phone)
   custom.cardinalLabels = .hidden
   custom.minorTicks = .eight
-  preferences.setOverride(custom, for: .phone)
+  preferences.setValues(custom, for: .phone)
   let data = try JSONEncoder().encode(preferences)
   #expect(AppearancePreferences.decode(data) == preferences)
-  #expect(AppearancePreferences.decode(Data("bad json".utf8)).effective(for: .activity).hasReadout)
+  #expect(AppearancePreferences.decode(Data("bad json".utf8)) == AppearancePreferences())
+  #expect(AppearancePreferences.decode(nil) == AppearancePreferences())
   // Keep a structurally valid stored document so normalization, not decoder fallback, is tested.
   var stored = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-  var hidden = try #require(stored["global"] as? [String: Any])
+  var hidden = try #require(stored["activity"] as? [String: Any])
   hidden["showDirection"] = false
   hidden["showDegrees"] = false
   hidden["minorTicks"] = MinorTicks.eight.rawValue
-  stored["global"] = hidden
   stored["activity"] = hidden
   let normalized = AppearancePreferences.decode(try JSONSerialization.data(withJSONObject: stored))
-  #expect(normalized.global.hasReadout)
-  #expect(normalized.effective(for: .activity).hasReadout)
-  #expect(normalized.global.minorTicks == .eight)
-  #expect(normalized.effective(for: .activity).minorTicks == .eight)
-  #expect(normalized.effective(for: .phone) == custom)
+  #expect(normalized.values(for: .activity).hasReadout)
+  #expect(normalized.values(for: .activity).minorTicks == .eight)
+  #expect(normalized.values(for: .phone) == custom)
 }
 
 @Test func tickChoicesDivideEveryQuadrantWithoutDuplicatedEndpoints() {
@@ -122,24 +118,24 @@ import Testing
   // value 6 is the historical wire value for Extra Extra Extra Large, written here
   // independently of the current encoder so a shift in raw values would be caught.
   var preferences = AppearancePreferences()
-  var global = preferences.global
-  global.useSystemTextSize = false
-  preferences.setGlobal(global)
+  var phone = preferences.values(for: .phone)
+  phone.useSystemTextSize = false
+  preferences.setValues(phone, for: .phone)
   var stored = try #require(
     JSONSerialization.jsonObject(with: JSONEncoder().encode(preferences)) as? [String: Any])
-  var earlier = try #require(stored["global"] as? [String: Any])
+  var earlier = try #require(stored["phone"] as? [String: Any])
   earlier["customTextSize"] = 6
-  stored["global"] = earlier
+  stored["phone"] = earlier
   let legacy = AppearancePreferences.decode(try JSONSerialization.data(withJSONObject: stored))
-  #expect(legacy.global.customTextSize == .xxxLarge)
-  #expect(!legacy.global.useSystemTextSize)
+  #expect(legacy.values(for: .phone).customTextSize == .xxxLarge)
+  #expect(!legacy.values(for: .phone).useSystemTextSize)
   // The largest accessibility size has its own stable stored value.
   earlier["customTextSize"] = 11
-  stored["global"] = earlier
+  stored["phone"] = earlier
   let largest = AppearancePreferences.decode(try JSONSerialization.data(withJSONObject: stored))
-  #expect(largest.global.customTextSize == .accessibility5)
-  global.customTextSize = .accessibility5
-  preferences.setGlobal(global)
+  #expect(largest.values(for: .phone).customTextSize == .accessibility5)
+  phone.customTextSize = .accessibility5
+  preferences.setValues(phone, for: .phone)
   #expect(AppearancePreferences.decode(try JSONEncoder().encode(preferences)) == preferences)
 }
 
@@ -147,63 +143,58 @@ import Testing
   // A document saved before the field existed decodes with the standard choice and keeps
   // every other stored value.
   var preferences = AppearancePreferences()
-  var global = preferences.global
-  global.showDegrees = false
-  global.minorTicks = .eight
-  global.cardinalLabels = .outside
-  global.rotation = .arrow
-  preferences.setGlobal(global)
+  var phone = preferences.values(for: .phone)
+  phone.showDegrees = false
+  phone.minorTicks = .eight
+  phone.cardinalLabels = .outside
+  phone.rotation = .arrow
+  preferences.setValues(phone, for: .phone)
   var stored = try #require(
     JSONSerialization.jsonObject(with: JSONEncoder().encode(preferences)) as? [String: Any])
-  var earlier = try #require(stored["global"] as? [String: Any])
+  var earlier = try #require(stored["phone"] as? [String: Any])
   #expect(earlier.removeValue(forKey: "reducedMotionDial") != nil)
-  stored["global"] = earlier
+  stored["phone"] = earlier
   let decoded = AppearancePreferences.decode(try JSONSerialization.data(withJSONObject: stored))
-  #expect(decoded.global.reducedMotionDial == .steadyReadout)
+  #expect(decoded.values(for: .phone).reducedMotionDial == .steadyReadout)
   #expect(decoded == preferences)
   // Any key an earlier version did not store falls back to the standard choice.
-  stored["global"] = [String: Any]()
+  stored["phone"] = [String: Any]()
   let sparse = AppearancePreferences.decode(try JSONSerialization.data(withJSONObject: stored))
   #expect(sparse == AppearancePreferences())
-  global.reducedMotionDial = .rotatingDial
-  preferences.setGlobal(global)
+  phone.reducedMotionDial = .rotatingDial
+  preferences.setValues(phone, for: .phone)
   let restored = AppearancePreferences.decode(try JSONEncoder().encode(preferences))
-  #expect(restored.global.reducedMotionDial == .rotatingDial)
+  #expect(restored.values(for: .phone).reducedMotionDial == .rotatingDial)
   #expect(restored == preferences)
 }
 
-@Test func readoutSizeChoiceFollowsGlobalsUntilSurfaceOverrides() throws {
+@Test func readoutSizeChoiceIsKeptPerSurface() throws {
   var preferences = AppearancePreferences()
-  var global = preferences.global
-  global.useSystemTextSize = false
-  global.customTextSize = .xxxLarge
-  preferences.setGlobal(global)
-  preferences.setUsesGlobal(false, for: .phone)
-  global.useSystemTextSize = true
-  preferences.setGlobal(global)
-  #expect(preferences.effective(for: .activity).useSystemTextSize)
-  #expect(!preferences.effective(for: .phone).useSystemTextSize)
-  #expect(preferences.effective(for: .phone).customTextSize == .xxxLarge)
-  preferences.setUsesGlobal(true, for: .phone)
-  #expect(preferences.effective(for: .phone).useSystemTextSize)
+  var phone = preferences.values(for: .phone)
+  phone.useSystemTextSize = false
+  phone.customTextSize = .xxxLarge
+  preferences.setValues(phone, for: .phone)
+  #expect(preferences.values(for: .activity).useSystemTextSize)
+  #expect(!preferences.values(for: .phone).useSystemTextSize)
+  #expect(preferences.values(for: .phone).customTextSize == .xxxLarge)
   let restored = AppearancePreferences.decode(try JSONEncoder().encode(preferences))
   #expect(restored == preferences)
 }
 
 @Test func retiredWidgetPreferencesDoNotResetOtherSurfacesOrRemainInSettings() throws {
   var preferences = AppearancePreferences()
-  var phone = preferences.global
+  var phone = preferences.values(for: .phone)
   phone.rotation = .arrow
-  preferences.setOverride(phone, for: .phone)
-  var activity = preferences.global
+  preferences.setValues(phone, for: .phone)
+  var activity = preferences.values(for: .activity)
   activity.showDegrees = false
-  preferences.setOverride(activity, for: .activity)
+  preferences.setValues(activity, for: .activity)
   let encoded = try JSONEncoder().encode(preferences)
   var legacy = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
   legacy["widget"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(phone))
   let decoded = AppearancePreferences.decode(try JSONSerialization.data(withJSONObject: legacy))
-  #expect(decoded.effective(for: .phone) == phone)
-  #expect(decoded.effective(for: .activity) == activity)
+  #expect(decoded.values(for: .phone) == phone)
+  #expect(decoded.values(for: .activity) == activity)
   #expect(!AppearanceSurface.allCases.contains { $0.rawValue == "widget" })
   let saved = try #require(
     JSONSerialization.jsonObject(with: JSONEncoder().encode(decoded)) as? [String: Any])
@@ -217,27 +208,27 @@ import Testing
       .utf8)
   let decoded = AppearancePreferences.decode(legacy)
   #expect(decoded.theme == .system)
-  #expect(!decoded.global.showDegrees)
-  #expect(decoded.effective(for: .phone).rotation == .arrow)
-  #expect(decoded.effective(for: .activity).cardinalLabels == .outside)
+  #expect(decoded.values(for: .phone).showDegrees)
+  #expect(decoded.values(for: .phone).rotation == .arrow)
+  #expect(decoded.values(for: .activity).cardinalLabels == .outside)
   var stored = try #require(JSONSerialization.jsonObject(with: legacy) as? [String: Any])
   stored["theme"] = "unsupported-future-theme"
   let unknown = AppearancePreferences.decode(try JSONSerialization.data(withJSONObject: stored))
   #expect(unknown == decoded)
 }
 
-@Test func appThemeRoundTripsIndependentlyOfSurfaceOverrides() throws {
+@Test func appThemeRoundTripsIndependentlyOfSurfaceValues() throws {
   for theme in AppTheme.allCases {
     var preferences = AppearancePreferences()
-    var phone = preferences.global
+    var phone = preferences.values(for: .phone)
     phone.rotation = .arrow
-    preferences.setOverride(phone, for: .phone)
-    let activity = preferences.effective(for: .activity)
+    preferences.setValues(phone, for: .phone)
+    let activity = preferences.values(for: .activity)
     preferences.theme = theme
     let restored = AppearancePreferences.decode(try JSONEncoder().encode(preferences))
     #expect(restored.theme == theme)
-    #expect(restored.effective(for: .phone) == phone)
-    #expect(restored.effective(for: .activity) == activity)
+    #expect(restored.values(for: .phone) == phone)
+    #expect(restored.values(for: .activity) == activity)
   }
 }
 
@@ -292,44 +283,46 @@ import Testing
     #"{"global":{"showDegrees":false},"activity":{"customTextSize":5,"useSystemTextSize":false}}"#
       .utf8)
   let preferences = AppearancePreferences.decode(data)
-  let activity = preferences.effective(for: .activity)
+  let activity = preferences.values(for: .activity)
   #expect(activity.lockScreenTimestamp == .time)
   #expect(activity.carPlayActivityTimestamp == .time)
   #expect(activity.shortReadout == .degrees)
   #expect(activity.customTextSize == .xxLarge)
   #expect(!activity.useSystemTextSize)
-  #expect(!preferences.global.showDegrees)
+  #expect(activity.showDegrees)
+  #expect(!preferences.values(for: .phone).showDegrees)
 }
 
 @Test func activityTimestampChoicesPersistIndependently() throws {
   var preferences = AppearancePreferences()
-  var activity = preferences.effective(for: .activity)
+  var activity = preferences.values(for: .activity)
   activity.lockScreenTimestamp = .hidden
   activity.carPlayActivityTimestamp = .elapsed
-  preferences.setOverride(activity, for: .activity)
+  preferences.setValues(activity, for: .activity)
   let restored = AppearancePreferences.decode(try JSONEncoder().encode(preferences))
-  #expect(restored.effective(for: .activity).lockScreenTimestamp == .hidden)
-  #expect(restored.effective(for: .activity).carPlayActivityTimestamp == .elapsed)
-  #expect(restored.global.lockScreenTimestamp == .time)
-  #expect(restored.global.carPlayActivityTimestamp == .time)
+  #expect(restored.values(for: .activity).lockScreenTimestamp == .hidden)
+  #expect(restored.values(for: .activity).carPlayActivityTimestamp == .elapsed)
+  #expect(restored.values(for: .phone).lockScreenTimestamp == .time)
+  #expect(restored.values(for: .phone).carPlayActivityTimestamp == .time)
 }
 
 @Test func shortReadoutChoicePersistsPerSurface() throws {
   var preferences = AppearancePreferences()
-  var activity = preferences.effective(for: .activity)
+  var activity = preferences.values(for: .activity)
   activity.shortReadout = .direction
-  preferences.setOverride(activity, for: .activity)
+  preferences.setValues(activity, for: .activity)
   let restored = AppearancePreferences.decode(try JSONEncoder().encode(preferences))
-  #expect(restored.effective(for: .activity).shortReadout == .direction)
-  #expect(restored.global.shortReadout == .degrees)
+  #expect(restored.values(for: .activity).shortReadout == .direction)
+  #expect(restored.values(for: .phone).shortReadout == .degrees)
 }
 
 @Test func renamedFieldsKeepTheirStoredKeys() throws {
-  let data = Data(#"{"global":{"labels":"hidden","smallActivityTimestamp":"elapsed"}}"#.utf8)
+  let data = Data(#"{"activity":{"labels":"hidden","smallActivityTimestamp":"elapsed"}}"#.utf8)
   let preferences = AppearancePreferences.decode(data)
-  #expect(preferences.global.cardinalLabels == .hidden)
-  #expect(preferences.global.carPlayActivityTimestamp == .elapsed)
-  let encoded = try JSONEncoder().encode(preferences.global)
+  let activity = preferences.values(for: .activity)
+  #expect(activity.cardinalLabels == .hidden)
+  #expect(activity.carPlayActivityTimestamp == .elapsed)
+  let encoded = try JSONEncoder().encode(activity)
   let keys = try JSONSerialization.jsonObject(with: encoded) as? [String: Any]
   #expect(keys?["labels"] as? String == "hidden")
   #expect(keys?["smallActivityTimestamp"] as? String == "elapsed")

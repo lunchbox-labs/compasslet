@@ -2,17 +2,32 @@ import CompassCore
 import SwiftUI
 
 struct AppearanceSettingsView: View {
+  private let store = AppearanceStore.shared
+
   var body: some View {
     Form {
-      Section("Defaults") {
-        NavigationLink("Global Appearance") { AppearanceDetailView(surface: nil) }
+      Section {
+        Picker(
+          "Theme",
+          selection: Binding(
+            get: { store.preferences.theme },
+            set: { theme in store.update { $0.theme = theme } }
+          )
+        ) {
+          Text("System").tag(AppTheme.system)
+          Text("Light").tag(AppTheme.light)
+          Text("Dark").tag(AppTheme.dark)
+        }
+        .pickerStyle(.segmented)
+      } header: {
+        Text("Theme")
+      } footer: {
+        Text("Applies to the iPhone app. CarPlay and Live Activity use the system appearance.")
       }
       Section {
         ForEach(AppearanceSurface.allCases, id: \.self) { surface in
           NavigationLink(surface.title) { AppearanceDetailView(surface: surface) }
         }
-      } header: {
-        Text("Individual Settings")
       } footer: {
         Text("The Compasslet app on CarPlay doesn’t use these settings.")
       }
@@ -22,180 +37,147 @@ struct AppearanceSettingsView: View {
   }
 }
 
+/// One surface's appearance, showing only the settings that surface uses.
 struct AppearanceDetailView: View {
-  let surface: AppearanceSurface?
+  let surface: AppearanceSurface
   private let store = AppearanceStore.shared
 
   private var value: AppearanceValues { store.preferences.values(for: surface) }
-  private var followsGlobal: Bool {
-    surface.map { store.preferences.usesGlobal(for: $0) } ?? false
-  }
 
   var body: some View {
     Form {
-      if surface == nil {
-        Section {
-          Picker(
-            "Theme",
-            selection: Binding(
-              get: { store.preferences.theme },
-              set: { theme in store.update { $0.theme = theme } }
-            )
-          ) {
-            Text("System").tag(AppTheme.system)
-            Text("Light").tag(AppTheme.light)
-            Text("Dark").tag(AppTheme.dark)
-          }
-          .pickerStyle(.segmented)
-        } header: {
-          Text("Theme")
-        } footer: {
-          Text("Applies to the iPhone app. CarPlay and Live Activity use the system appearance.")
-        }
-      }
-      if let surface {
-        Section {
-          Toggle(
-            "Use Global Settings",
-            isOn: Binding(
-              get: { followsGlobal },
-              set: { follow in store.update { $0.setUsesGlobal(follow, for: surface) } }
-            ))
-        } footer: {
-          Text("Turning this on replaces custom settings with Global Appearance.")
-        }
-      }
-      Section("Example") {
-        AppearancePreview(surface: surface, appearance: value)
-          .frame(maxWidth: .infinity)
-          // The Lock Screen example spans the row, as the real banner spans the screen.
-          .listRowInsets(.horizontal, 0)
-          .listRowBackground(Color.clear)
-          .listRowSeparator(.hidden)
-        if followsGlobal {
-          Text("Following Global Appearance")
-            .foregroundStyle(.secondary).frame(maxWidth: .infinity)
+      if surface == .phone {
+        Section("Example") {
+          AppearancePreview(appearance: value)
+            .frame(maxWidth: .infinity)
+            .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
         }
       }
-      if !followsGlobal {
-        Section {
-          AppearanceReadoutControl(surface: surface, store: store)
-          if surface != .phone, value.readoutMode == .both {
-            Picker("When Only One Fits", selection: binding(\.shortReadout)) {
-              Text("Direction").tag(ShortReadout.direction)
-              Text("Degrees").tag(ShortReadout.degrees)
-            }
-          }
-        } header: {
-          Text("Readout")
-        } footer: {
-          if value.readoutMode == nil {
-            Text("The readout is hidden. Choose Direction, Degrees or Both to show it.")
-          } else if surface != .phone, value.readoutMode == .both {
-            Text("The Dynamic Island has room for only one. Choose which one shows.")
+      Section {
+        AppearanceReadoutControl(surface: surface, store: store)
+        if surface == .activity, value.readoutMode == .both {
+          Picker("When Only One Fits", selection: binding(\.shortReadout)) {
+            Text("Direction").tag(ShortReadout.direction)
+            Text("Degrees").tag(ShortReadout.degrees)
           }
         }
-        Section {
-          Toggle("Use System Text Size", isOn: binding(\.useSystemTextSize))
-          if !value.useSystemTextSize {
-            VStack(spacing: 8) {
+      } header: {
+        Text("Readout")
+      } footer: {
+        if value.readoutMode == nil {
+          Text("The readout is hidden. Choose Direction, Degrees or Both to show it.")
+        } else if surface == .activity, value.readoutMode == .both {
+          Text("The Dynamic Island has room for only one. Choose which one shows.")
+        }
+      }
+      Section {
+        Toggle("Use System Text Size", isOn: binding(\.useSystemTextSize))
+        if !value.useSystemTextSize {
+          VStack(spacing: 8) {
+            Text("Custom Text Size")
+            Slider(
+              value: Binding(
+                get: { Double(value.customTextSize.rawValue) },
+                set: { selection in
+                  binding(\.customTextSize).wrappedValue =
+                    ReadoutTextSize(rawValue: Int(selection.rounded())) ?? .large
+                }),
+              in: 0...Double(ReadoutTextSize.allCases.count - 1), step: 1
+            ) {
               Text("Custom Text Size")
-              Slider(
-                value: Binding(
-                  get: { Double(value.customTextSize.rawValue) },
-                  set: { selection in
-                    binding(\.customTextSize).wrappedValue =
-                      ReadoutTextSize(rawValue: Int(selection.rounded())) ?? .large
-                  }),
-                in: 0...Double(ReadoutTextSize.allCases.count - 1), step: 1
-              ) {
-                Text("Custom Text Size")
-              } minimumValueLabel: {
-                Text("A").font(.caption).accessibilityHidden(true)
-              } maximumValueLabel: {
-                Text("A").font(.title2).accessibilityHidden(true)
-              }
-              .accessibilityValue(value.customTextSize.title)
-              Text(value.customTextSize.title).font(.caption).foregroundStyle(.secondary)
-              if value.customTextSize.isAccessibilitySize {
-                Text("Accessibility Size")
-                  .font(.caption2).foregroundStyle(.secondary).accessibilityHidden(true)
-              }
+            } minimumValueLabel: {
+              Text("A").font(.caption).accessibilityHidden(true)
+            } maximumValueLabel: {
+              Text("A").font(.title2).accessibilityHidden(true)
             }
-            .frame(maxWidth: .infinity)
-          }
-        } header: {
-          Text("Text Size")
-        } footer: {
-          VStack(alignment: .leading, spacing: 4) {
-            Text(
-              value.hasReadout
-                ? "Changes the compass readout only."
-                : "Show a readout to change its text size.")
-            if surface != .phone {
-              Text(
-                "Dynamic Island limits larger text sizes; the Lock Screen supports the full range."
-              )
+            .accessibilityValue(value.customTextSize.title)
+            Text(value.customTextSize.title).font(.caption).foregroundStyle(.secondary)
+            if value.customTextSize.isAccessibilitySize {
+              Text("Accessibility Size")
+                .font(.caption2).foregroundStyle(.secondary).accessibilityHidden(true)
             }
           }
+          .frame(maxWidth: .infinity)
         }
-        .disabled(!value.hasReadout)
-        if surface != .phone {
-          Section("Last Updated") {
-            timestampPicker("Lock Screen", selection: binding(\.lockScreenTimestamp))
-            timestampPicker("CarPlay", selection: binding(\.carPlayActivityTimestamp))
-          }
-        }
-        if surface != .activity {
-          Section {
-            editorLink(.minorTicks)
-            editorLink(.labels)
-            editorLink(.rotation)
-          } header: {
-            Text("Dial")
-          }
-          Section {
-            editorLink(.reduceMotion)
-          } header: {
-            Text("Reduce Motion")
-          } footer: {
+      } header: {
+        Text("Text Size")
+      } footer: {
+        VStack(alignment: .leading, spacing: 4) {
+          Text(
+            value.hasReadout
+              ? "Changes the compass readout only."
+              : "Show a readout to change its text size.")
+          if surface == .activity {
             Text(
-              "Used when Reduce Motion is on. Choose a text-only reading or a dial with reduced movement."
+              "Dynamic Island limits larger text sizes; the Lock Screen supports the full range."
             )
           }
         }
+      }
+      .disabled(!value.hasReadout)
+      switch surface {
+      case .phone:
         Section {
-          Button(surface == nil ? "Reset Global Appearance" : "Reset Appearance") {
-            store.update { preferences in
-              if let surface {
-                preferences.setUsesGlobal(true, for: surface)
-              } else {
-                preferences.setGlobal(AppearanceValues())
-                preferences.theme = .system
-              }
-            }
-          }
+          editorLink(.minorTicks)
+          editorLink(.labels)
+          editorLink(.rotation)
+        } header: {
+          Text("Dial")
+        }
+        Section {
+          editorLink(.reduceMotion)
+        } header: {
+          Text("Reduce Motion")
+        } footer: {
+          Text(
+            "Used when Reduce Motion is on. Choose a text-only reading or a dial with reduced movement."
+          )
+        }
+      case .activity:
+        activityCardSection(
+          "Lock Screen", presentation: .lockScreen, timestamp: \.lockScreenTimestamp,
+          footer: "Also used by the expanded Dynamic Island.")
+        activityCardSection(
+          "CarPlay", presentation: .carPlay, timestamp: \.carPlayActivityTimestamp,
+          footer: "Also used by the Smart Stack on Apple Watch.")
+      }
+      Section {
+        Button("Reset Appearance") {
+          store.update { $0.reset(surface) }
         }
       }
     }
-    .navigationTitle(surface?.title ?? "Global Appearance")
+    .navigationTitle(surface.title)
     .navigationBarTitleDisplayMode(.inline)
   }
 
-  private func timestampPicker(
-    _ title: String, selection: Binding<ActivityTimestampMode>
+  /// One of the Live Activity's cards, shown as the settings leave it, with the one setting that
+  /// card has to itself.
+  private func activityCardSection(
+    _ title: String, presentation: LiveActivityExample.Presentation,
+    timestamp: WritableKeyPath<AppearanceValues, ActivityTimestampMode>, footer: String
   ) -> some View {
-    Picker(title, selection: selection) {
-      Text("Hidden").tag(ActivityTimestampMode.hidden)
-      Text("Time").tag(ActivityTimestampMode.time)
-      Text("Elapsed").tag(ActivityTimestampMode.elapsed)
+    Section {
+      ActivityCardPreview(presentation: presentation, appearance: value)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(title) Example")
+      Picker("Last Updated", selection: binding(timestamp)) {
+        Text("Hidden").tag(ActivityTimestampMode.hidden)
+        Text("Time").tag(ActivityTimestampMode.time)
+        Text("Elapsed").tag(ActivityTimestampMode.elapsed)
+      }
+    } header: {
+      Text(title)
+    } footer: {
+      Text(footer)
     }
   }
 
   private func editorLink(_ option: AppearanceOption) -> some View {
     NavigationLink {
-      AppearanceOptionEditor(surface: surface, option: option, store: store)
+      AppearanceOptionEditor(option: option, store: store)
     } label: {
       LabeledContent(option.title, value: option.selectionTitle(in: value))
     }
@@ -208,7 +190,7 @@ struct AppearanceDetailView: View {
 }
 
 struct AppearanceReadoutControl: View {
-  let surface: AppearanceSurface?
+  let surface: AppearanceSurface
   let store: AppearanceStore
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -320,22 +302,20 @@ enum AppearanceOption: CaseIterable {
   }
 }
 
+/// Edits one choice for the dial, which only the In-App Compass shows.
 struct AppearanceOptionEditor: View {
-  let surface: AppearanceSurface?
   let option: AppearanceOption
   let store: AppearanceStore
 
-  var value: AppearanceValues { store.preferences.values(for: surface) }
+  var value: AppearanceValues { store.preferences.values(for: .phone) }
 
   var body: some View {
     Form {
       Section {
-        AppearancePreview(
-          surface: .phone, appearance: value, reduceMotion: option == .reduceMotion
-        )
-        .frame(maxWidth: .infinity)
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
+        AppearancePreview(appearance: value, reduceMotion: option == .reduceMotion)
+          .frame(maxWidth: .infinity)
+          .listRowBackground(Color.clear)
+          .listRowSeparator(.hidden)
       } header: {
         Text("Example")
       } footer: {
@@ -392,24 +372,23 @@ struct AppearanceOptionEditor: View {
   }
 
   func binding<Value>(_ keyPath: WritableKeyPath<AppearanceValues, Value>) -> Binding<Value> {
-    store.binding(keyPath, for: surface)
+    store.binding(keyPath, for: .phone)
   }
 }
 
+/// The In-App Compass as the settings leave it.
 struct AppearancePreview: View {
-  let surface: AppearanceSurface?
   let appearance: AppearanceValues
   var reduceMotion = false
-  @State private var sampleTime = Date.now.addingTimeInterval(-12)
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   private var phone: PhoneCompassPresentation {
     PhoneCompassPresentation(appearance: appearance, reduceMotion: reduceMotion)
   }
 
-  private var phoneAccessibilityDescription: String {
+  private var accessibilityDescription: String {
     var parts = [
-      surface == nil ? "App, magnetic north" : "In-App Compass, magnetic north",
+      "In-App Compass, magnetic north",
       phone.showsDial ? "Dial visible" : "Dial hidden",
     ]
     if phone.appearance.showDirection { parts.append("northeast") }
@@ -419,47 +398,38 @@ struct AppearancePreview: View {
   }
 
   var body: some View {
-    VStack(spacing: 16) {
-      if surface != .activity {
-        VStack(spacing: 4) {
-          if surface == nil {
-            Text("App")
-              .font(.caption2).foregroundStyle(.secondary)
-          }
-          if phone.showsDial {
-            CompassDial(bearing: 45, appearance: phone.appearance)
-              .frame(height: 180)
-          }
-          if phone.appearance.hasReadout {
-            ViewThatFits(in: .horizontal) {
-              PhoneCompassReadout(bearing: 45, appearance: phone.appearance)
-              PhoneCompassReadout(bearing: 45, appearance: phone.appearance, maximumTextSize: 40)
-            }
-            .dynamicTypeSize(appearance.readoutTextSize(system: dynamicTypeSize))
-          }
-        }
-        .padding().frame(maxWidth: 260)
-        .exampleCard()
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(phoneAccessibilityDescription)
+    VStack(spacing: 4) {
+      if phone.showsDial {
+        CompassDial(bearing: 45, appearance: phone.appearance)
+          .frame(height: 180)
       }
-      if surface == nil || surface == .activity {
-        // Only the Lock Screen card is shown. CarPlay's card fills its height with a larger
-        // reading and follows the CarPlay Last Updated setting; the live-activity screenshot
-        // shows both.
-        LiveActivityExample(
-          presentation: .lockScreen, state: activityState,
-          title: surface == nil ? "Live Activity" : nil)
+      if phone.appearance.hasReadout {
+        ViewThatFits(in: .horizontal) {
+          PhoneCompassReadout(bearing: 45, appearance: phone.appearance)
+          PhoneCompassReadout(bearing: 45, appearance: phone.appearance, maximumTextSize: 40)
+        }
+        .dynamicTypeSize(appearance.readoutTextSize(system: dynamicTypeSize))
       }
     }
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel("Example")
+    .padding().frame(maxWidth: 260)
+    .exampleCard()
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(accessibilityDescription)
   }
+}
 
-  private var activityState: CompassActivityAttributes.ContentState {
-    .init(
-      bearing: 45, status: .usable, sampleTime: sampleTime, expiry: nil,
-      appearance: appearance.requiringReadout())
+/// One of the Live Activity's cards as the settings leave it, with a sample reading.
+private struct ActivityCardPreview: View {
+  let presentation: LiveActivityExample.Presentation
+  let appearance: AppearanceValues
+  @State private var sampleTime = Date.now.addingTimeInterval(-12)
+
+  var body: some View {
+    LiveActivityExample(
+      presentation: presentation,
+      state: .init(
+        bearing: 45, status: .usable, sampleTime: sampleTime, expiry: nil,
+        appearance: appearance.requiringReadout()))
   }
 }
 
@@ -535,7 +505,7 @@ extension AppearanceSurface {
 @MainActor
 private extension AppearanceStore {
   func binding<Value>(
-    _ keyPath: WritableKeyPath<AppearanceValues, Value>, for surface: AppearanceSurface?
+    _ keyPath: WritableKeyPath<AppearanceValues, Value>, for surface: AppearanceSurface
   ) -> Binding<Value> {
     Binding(
       get: { self.preferences.values(for: surface)[keyPath: keyPath] },

@@ -192,24 +192,6 @@ final class ScreenshotTests: XCTestCase {
     Screen(name: "settings-appearance") {
       AnyView(NavigationStack { AppearanceSettingsView() })
     },
-    Screen(name: "settings-appearance-global") {
-      AnyView(NavigationStack { AppearanceDetailView(surface: nil) })
-    },
-    Screen(name: "settings-appearance-global-reset", showsLastRow: true) {
-      AnyView(NavigationStack { AppearanceDetailView(surface: nil) })
-    },
-    Screen(name: "settings-appearance-global-reset-largest-text", showsLastRow: true) {
-      AnyView(
-        NavigationStack {
-          AppearanceDetailView(surface: nil)
-            .environment(\.dynamicTypeSize, .accessibility5)
-        })
-    },
-    Screen(name: "settings-appearance-global-largest-text") {
-      AnyView(
-        NavigationStack { AppearanceDetailView(surface: nil) }
-          .environment(\.dynamicTypeSize, .accessibility5))
-    },
     Screen(name: "settings-appearance-iphone") {
       AnyView(NavigationStack { AppearanceDetailView(surface: .phone) })
     },
@@ -222,6 +204,18 @@ final class ScreenshotTests: XCTestCase {
       AnyView(NavigationStack { AppearanceDetailView(surface: .activity) })
     },
     Screen(name: "settings-appearance-live-activity-largest-text") {
+      AnyView(
+        NavigationStack { AppearanceDetailView(surface: .activity) }
+          .environment(\.dynamicTypeSize, .accessibility5))
+    },
+    Screen(name: "settings-appearance-iphone-reset", showsLastRow: true) {
+      AnyView(NavigationStack { AppearanceDetailView(surface: .phone) })
+    },
+    // The end of the page, with the CarPlay card and the reset button.
+    Screen(name: "settings-appearance-live-activity-reset", showsLastRow: true) {
+      AnyView(NavigationStack { AppearanceDetailView(surface: .activity) })
+    },
+    Screen(name: "settings-appearance-live-activity-reset-largest-text", showsLastRow: true) {
       AnyView(
         NavigationStack { AppearanceDetailView(surface: .activity) }
           .environment(\.dynamicTypeSize, .accessibility5))
@@ -749,7 +743,7 @@ final class ScreenshotTests: XCTestCase {
 
   private static func editor(_ option: AppearanceOption) -> AnyView {
     AnyView(
-      NavigationStack { AppearanceOptionEditor(surface: nil, option: option, store: .shared) })
+      NavigationStack { AppearanceOptionEditor(option: option, store: .shared) })
   }
 
   private static func drive(

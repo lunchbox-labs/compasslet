@@ -67,7 +67,7 @@ iPhone. Check whether iOS ends
 the app when Motion & Fitness access changes in the Settings app during a drive, and
 how far apart the CarPlay scene's disconnect and the car audio stopping arrive.
 With Last Updated set to Elapsed for both the Lock Screen and CarPlay (Settings ›
-Appearance › Live Activity, or Global Appearance), confirm that the Lock Screen,
+Appearance › Live Activity), confirm that the Lock Screen,
 Dynamic Island and CarPlay Live Activity each show the reading with its timer
 counting, centered beneath it as the Time line is, and still whole and centered in the
 seconds after it turns from 9:59 to 10:00 during a stop with the drive running (the

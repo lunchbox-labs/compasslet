@@ -92,10 +92,10 @@ final class CompassActivityController: CompassActivityPresenting {
     self.now = now
     self.refreshInterval = refreshInterval
     self.observeDiagnostics = observeDiagnostics
-    let initial = appearanceStore.preferences.effective(for: .activity)
+    let initial = appearanceStore.preferences.values(for: .activity)
     appearance = initial
     let changes = Observations { @MainActor in
-      appearanceStore.preferences.effective(for: .activity)
+      appearanceStore.preferences.values(for: .activity)
     }
     appearanceObservation = Task { [weak self] in
       // The first value is the one read above, unless it has changed since.
