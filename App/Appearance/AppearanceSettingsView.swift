@@ -173,10 +173,13 @@ struct AppearanceDetailView: View {
       presentation: presentation,
       state: .init(
         bearing: 45, status: .usable, sampleTime: sampleTime, expiry: nil, appearance: value),
-      title: title)
+      title: title
+    )
+    // Read as one element, its caption then its reading, as the In-App Compass example is.
+    .accessibilityElement(children: .combine)
   }
 
-  /// The one setting that one of the Live Activity's cards has to itself.
+  /// The Last Updated setting of one of the Live Activity's cards.
   private func lastUpdatedSection(
     _ title: String, timestamp: WritableKeyPath<AppearanceValues, ActivityTimestampMode>,
     footer: String
@@ -187,7 +190,7 @@ struct AppearanceDetailView: View {
         Text("Time").tag(ActivityTimestampMode.time)
         Text("Elapsed").tag(ActivityTimestampMode.elapsed)
       }
-      // Both cards have a Last Updated row, so each says which card it belongs to.
+      // Each card's section has a Last Updated row, so each row says which card it belongs to.
       .accessibilityLabel("\(title) Last Updated")
     } header: {
       Text(title)
