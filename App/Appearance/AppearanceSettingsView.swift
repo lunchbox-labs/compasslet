@@ -66,13 +66,17 @@ struct AppearanceDetailView: View {
               bearing: 45, status: .usable, sampleTime: sampleTime, expiry: nil,
               appearance: value)
           )
+          // With no header to say so, VoiceOver reads "Example" before the card's reading.
+          .accessibilityElement(children: .combine)
+          .accessibilityLabel { reading in
+            Text("Example")
+            reading
+          }
           .frame(maxWidth: .infinity)
           // The example spans the row, as the real banner spans the screen.
           .listRowInsets(.horizontal, 0)
           .listRowBackground(Color.clear)
           .listRowSeparator(.hidden)
-          .accessibilityElement(children: .contain)
-          .accessibilityLabel("Example")
         }
       }
       Section {
@@ -162,6 +166,8 @@ struct AppearanceDetailView: View {
             Text("Time").tag(ActivityTimestampMode.time)
             Text("Elapsed").tag(ActivityTimestampMode.elapsed)
           }
+        } footer: {
+          Text("Applies on the Lock Screen, in the Dynamic Island, in CarPlay and on Apple Watch.")
         }
       }
       Section {
