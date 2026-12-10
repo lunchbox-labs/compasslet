@@ -766,8 +766,7 @@ private struct LiveActivityScreen: View {
 
   private var state: CompassActivityAttributes.ContentState {
     var appearance = AppearanceValues()
-    appearance.lockScreenTimestamp = mode
-    appearance.carPlayActivityTimestamp = mode
+    appearance.lastUpdated = mode
     appearance.shortReadout = shortReadout
     return .init(
       bearing: status == .usable ? bearing : nil, status: status, sampleTime: sampleTime,
