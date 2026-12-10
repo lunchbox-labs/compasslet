@@ -78,10 +78,9 @@ public struct AppearanceValues: Codable, Hashable, Sendable {
   public var rotation: DialRotation = .dial
   public var reducedMotionDial: ReducedMotionDial = .steadyReadout
 
-  /// Timestamp presentation for the Lock Screen and expanded Dynamic Island.
-  public var lockScreenTimestamp: ActivityTimestampMode = .time
-  /// Timestamp presentation for the small Live Activity in CarPlay and the Apple Watch Smart Stack.
-  public var carPlayActivityTimestamp: ActivityTimestampMode = .time
+  /// How every Live Activity card dates its reading: the Lock Screen, the Dynamic Island, CarPlay
+  /// and the Apple Watch Smart Stack.
+  public var lastUpdated: ActivityTimestampMode = .time
   /// The field a Live Activity keeps when both are shown and they don't fit together.
   public var shortReadout: ShortReadout = .degrees
 
@@ -90,8 +89,10 @@ public struct AppearanceValues: Codable, Hashable, Sendable {
   private enum CodingKeys: String, CodingKey {
     case showDirection, showDegrees, useSystemTextSize, customTextSize, minorTicks
     case cardinalLabels = "labels"
-    case rotation, reducedMotionDial, lockScreenTimestamp
-    case carPlayActivityTimestamp = "smallActivityTimestamp"
+    case rotation, reducedMotionDial
+    /// Saved under the Lock Screen's key from when the Lock Screen and CarPlay each had a choice.
+    /// The Lock Screen's is the one kept; CarPlay's, saved as `smallActivityTimestamp`, is not read.
+    case lastUpdated = "lockScreenTimestamp"
     case shortReadout
   }
 
@@ -99,11 +100,9 @@ public struct AppearanceValues: Codable, Hashable, Sendable {
   public init(from decoder: any Decoder) throws {
     let values = try decoder.container(keyedBy: CodingKeys.self)
     let standard = Self()
-    lockScreenTimestamp =
-      try values.decodeIfPresent(ActivityTimestampMode.self, forKey: .lockScreenTimestamp) ?? .time
-    carPlayActivityTimestamp =
-      try values.decodeIfPresent(ActivityTimestampMode.self, forKey: .carPlayActivityTimestamp)
-      ?? .time
+    lastUpdated =
+      try values.decodeIfPresent(ActivityTimestampMode.self, forKey: .lastUpdated)
+      ?? standard.lastUpdated
     shortReadout =
       try values.decodeIfPresent(ShortReadout.self, forKey: .shortReadout) ?? standard.shortReadout
     showDirection =

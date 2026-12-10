@@ -80,7 +80,7 @@ struct AppearanceStoreTests {
     }
   }
 
-  @Test func activityCardsRespectIndependentTimestampChoices() throws {
+  @Test func activityCardsFollowTheLastUpdatedChoice() throws {
     let sample = Date(timeIntervalSince1970: 100)
     func render(_ appearance: AppearanceValues, small: Bool, stale: Bool = false) throws
       -> RenderedPixels
@@ -96,10 +96,8 @@ struct AppearanceStoreTests {
     }
     let original = AppearanceValues()
     var hidden = original
-    hidden.lockScreenTimestamp = .hidden
+    hidden.lastUpdated = .hidden
     #expect(try render(original, small: false) != render(hidden, small: false))
-    #expect(try render(original, small: true) == render(hidden, small: true))
-    hidden.carPlayActivityTimestamp = .hidden
     #expect(try render(original, small: true) != render(hidden, small: true))
     // A status has no line beneath it, so the Last Updated setting never changes its card.
     for small in [false, true] {
@@ -108,8 +106,7 @@ struct AppearanceStoreTests {
       )
     }
     var elapsed = original
-    elapsed.lockScreenTimestamp = .elapsed
-    elapsed.carPlayActivityTimestamp = .elapsed
+    elapsed.lastUpdated = .elapsed
     for small in [false, true] {
       #expect(try render(elapsed, small: small) != render(hidden, small: small))
       // Unavailable cards must never expose a timestamp from a stale payload.
@@ -122,8 +119,7 @@ struct AppearanceStoreTests {
 
   @Test func hiddenTimestampCardsShowOnlyTheReading() throws {
     var appearance = AppearanceValues()
-    appearance.lockScreenTimestamp = .hidden
-    appearance.carPlayActivityTimestamp = .hidden
+    appearance.lastUpdated = .hidden
     let state = CompassActivityAttributes.ContentState(
       bearing: 45, status: .usable, sampleTime: Date(timeIntervalSince1970: 100),
       expiry: nil, appearance: appearance)
@@ -190,7 +186,7 @@ struct AppearanceStoreTests {
         for status in [TravelStatus.usable, .unavailable] {
           for diagnostics in [false, true] {
             var appearance = AppearanceValues()
-            appearance.lockScreenTimestamp = mode
+            appearance.lastUpdated = mode
             cases.append(
               Case(
                 textSize: textSize, appearance: appearance, status: status,
@@ -298,7 +294,7 @@ struct AppearanceStoreTests {
       -> RenderedPixels
     {
       var appearance = AppearanceValues()
-      appearance.lockScreenTimestamp = mode
+      appearance.lastUpdated = mode
       let state = CompassActivityAttributes.ContentState(
         bearing: 315, status: .usable, sampleTime: sample, expiry: nil, appearance: appearance)
       // At its own height.
@@ -329,7 +325,7 @@ struct AppearanceStoreTests {
           TravelStatus.usable, .slow, .waiting, .unreliable, .unavailable,
         ] {
           var appearance = AppearanceValues()
-          appearance.carPlayActivityTimestamp = mode
+          appearance.lastUpdated = mode
           let state = CompassActivityAttributes.ContentState(
             bearing: 359, status: status, sampleTime: sample, expiry: nil,
             appearance: appearance)
@@ -540,7 +536,7 @@ struct AppearanceStoreTests {
   @Test func lockScreenCardFollowsASmallerCustomTextSize() {
     func height(_ appearance: AppearanceValues) -> CGFloat {
       var appearance = appearance
-      appearance.lockScreenTimestamp = .hidden
+      appearance.lastUpdated = .hidden
       let state = CompassActivityAttributes.ContentState(
         bearing: 47, status: .usable, sampleTime: nil, expiry: nil, appearance: appearance)
       let host = UIHostingController(
@@ -580,7 +576,7 @@ struct AppearanceStoreTests {
   @Test func elapsedTimerStopsWithinTheWidthItsLineLeavesIt() throws {
     func render(age: TimeInterval) throws -> RenderedPixels {
       var appearance = AppearanceValues()
-      appearance.lockScreenTimestamp = .elapsed
+      appearance.lastUpdated = .elapsed
       let state = CompassActivityAttributes.ContentState(
         bearing: 45, status: .usable, sampleTime: .now.addingTimeInterval(-age), expiry: nil,
         appearance: appearance)

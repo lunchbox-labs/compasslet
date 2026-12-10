@@ -18,11 +18,7 @@ struct CompassActivityCard: View {
     CompassActivityReading(state: state, isStale: isStale)
   }
 
-  private var timestampMode: ActivityTimestampMode {
-    isSmall
-      ? presentation.appearance.carPlayActivityTimestamp
-      : presentation.appearance.lockScreenTimestamp
-  }
+  private var timestampMode: ActivityTimestampMode { presentation.appearance.lastUpdated }
 
   var body: some View {
     Group {
@@ -406,7 +402,7 @@ struct CompassActivityView: View {
         Text("—").font(.largeTitle.bold())
       }
       if presentation.reading != nil, let sample = state.sampleTime {
-        ActivityTimestamp(sample: sample, mode: presentation.appearance.lockScreenTimestamp)
+        ActivityTimestamp(sample: sample, mode: presentation.appearance.lastUpdated)
           .font(.caption2).foregroundStyle(.secondary)
       }
       if isStale || state.status != .usable {

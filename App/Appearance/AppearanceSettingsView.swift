@@ -41,27 +41,39 @@ struct AppearanceSettingsView: View {
 struct AppearanceDetailView: View {
   let surface: AppearanceSurface
   private let store = AppearanceStore.shared
-  /// When the Live Activity examples' sample reading was taken, the same for both cards.
+  /// When the Live Activity example's sample reading was taken.
   @State private var sampleTime = Date.now.addingTimeInterval(-12)
 
   private var value: AppearanceValues { store.preferences.values(for: surface) }
 
   var body: some View {
     Form {
-      Section("Example") {
-        switch surface {
-        case .phone:
+      switch surface {
+      case .phone:
+        Section("Example") {
           AppearancePreview(appearance: value)
             .frame(maxWidth: .infinity)
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
-        case .activity:
-          VStack(spacing: 16) {
-            activityExample(.lockScreen, title: "Lock Screen")
-            activityExample(.carPlay, title: "CarPlay")
+        }
+      case .activity:
+        // No header: the card is the first thing on the page, and reads as the Live Activity.
+        // Only the Lock Screen card is shown; CarPlay's is the same reading in a smaller card.
+        Section {
+          LiveActivityExample(
+            presentation: .lockScreen,
+            state: .init(
+              bearing: 45, status: .usable, sampleTime: sampleTime, expiry: nil,
+              appearance: value)
+          )
+          // With no header to say so, VoiceOver reads "Example" before the card's reading.
+          .accessibilityElement(children: .combine)
+          .accessibilityLabel { reading in
+            Text("Example")
+            reading
           }
           .frame(maxWidth: .infinity)
-          // The Lock Screen example spans the row, as the real banner spans the screen.
+          // The example spans the row, as the real banner spans the screen.
           .listRowInsets(.horizontal, 0)
           .listRowBackground(Color.clear)
           .listRowSeparator(.hidden)
@@ -148,12 +160,15 @@ struct AppearanceDetailView: View {
           )
         }
       case .activity:
-        lastUpdatedSection(
-          "Lock Screen", timestamp: \.lockScreenTimestamp,
-          footer: "Also used by the expanded Dynamic Island.")
-        lastUpdatedSection(
-          "CarPlay", timestamp: \.carPlayActivityTimestamp,
-          footer: "Also used by the Smart Stack on Apple Watch.")
+        Section {
+          Picker("Last Updated", selection: binding(\.lastUpdated)) {
+            Text("Hidden").tag(ActivityTimestampMode.hidden)
+            Text("Time").tag(ActivityTimestampMode.time)
+            Text("Elapsed").tag(ActivityTimestampMode.elapsed)
+          }
+        } footer: {
+          Text("Applies on the Lock Screen, in the Dynamic Island, in CarPlay and on Apple Watch.")
+        }
       }
       Section {
         Button("Reset Appearance") {
@@ -163,40 +178,6 @@ struct AppearanceDetailView: View {
     }
     .navigationTitle(surface.title)
     .navigationBarTitleDisplayMode(.inline)
-  }
-
-  /// One of the Live Activity's cards as the settings leave it, with a sample reading.
-  private func activityExample(
-    _ presentation: LiveActivityExample.Presentation, title: String
-  ) -> some View {
-    LiveActivityExample(
-      presentation: presentation,
-      state: .init(
-        bearing: 45, status: .usable, sampleTime: sampleTime, expiry: nil, appearance: value),
-      title: title
-    )
-    // Read as one element, its caption then its reading, as the In-App Compass example is.
-    .accessibilityElement(children: .combine)
-  }
-
-  /// The Last Updated setting of one of the Live Activity's cards.
-  private func lastUpdatedSection(
-    _ title: String, timestamp: WritableKeyPath<AppearanceValues, ActivityTimestampMode>,
-    footer: String
-  ) -> some View {
-    Section {
-      Picker("Last Updated", selection: binding(timestamp)) {
-        Text("Hidden").tag(ActivityTimestampMode.hidden)
-        Text("Time").tag(ActivityTimestampMode.time)
-        Text("Elapsed").tag(ActivityTimestampMode.elapsed)
-      }
-      // Each card's section has a Last Updated row, so each row says which card it belongs to.
-      .accessibilityLabel("\(title) Last Updated")
-    } header: {
-      Text(title)
-    } footer: {
-      Text(footer)
-    }
   }
 
   private func editorLink(_ option: AppearanceOption) -> some View {

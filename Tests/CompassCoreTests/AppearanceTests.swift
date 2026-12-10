@@ -13,7 +13,7 @@ import Testing
   #expect(preferences.values(for: .phone) == phone)
   #expect(preferences.values(for: .activity) == AppearanceValues())
   var activity = preferences.values(for: .activity)
-  activity.lockScreenTimestamp = .elapsed
+  activity.lastUpdated = .elapsed
   preferences.setValues(activity, for: .activity)
   preferences.theme = .dark
   preferences.reset(.phone)
@@ -289,8 +289,7 @@ import Testing
       .utf8)
   let preferences = AppearancePreferences.decode(data)
   let activity = preferences.values(for: .activity)
-  #expect(activity.lockScreenTimestamp == .time)
-  #expect(activity.carPlayActivityTimestamp == .time)
+  #expect(activity.lastUpdated == .time)
   #expect(activity.shortReadout == .degrees)
   #expect(activity.customTextSize == .xxLarge)
   #expect(!activity.useSystemTextSize)
@@ -298,17 +297,29 @@ import Testing
   #expect(!preferences.values(for: .phone).showDegrees)
 }
 
-@Test func activityTimestampChoicesPersistIndependently() throws {
+@Test func lastUpdatedChoicePersistsForTheActivityAlone() throws {
   var preferences = AppearancePreferences()
   var activity = preferences.values(for: .activity)
-  activity.lockScreenTimestamp = .hidden
-  activity.carPlayActivityTimestamp = .elapsed
+  activity.lastUpdated = .elapsed
   preferences.setValues(activity, for: .activity)
   let restored = AppearancePreferences.decode(try JSONEncoder().encode(preferences))
-  #expect(restored.values(for: .activity).lockScreenTimestamp == .hidden)
-  #expect(restored.values(for: .activity).carPlayActivityTimestamp == .elapsed)
-  #expect(restored.values(for: .phone).lockScreenTimestamp == .time)
-  #expect(restored.values(for: .phone).carPlayActivityTimestamp == .time)
+  #expect(restored.values(for: .activity).lastUpdated == .elapsed)
+  #expect(restored.values(for: .phone).lastUpdated == .time)
+}
+
+@Test func separateLockScreenAndCarPlayChoicesBecomeTheLockScreenChoice() throws {
+  // Earlier versions saved one choice for the Lock Screen and one for CarPlay.
+  let data = Data(
+    #"{"activity":{"lockScreenTimestamp":"hidden","smallActivityTimestamp":"elapsed"}}"#.utf8)
+  let preferences = AppearancePreferences.decode(data)
+  #expect(preferences.values(for: .activity).lastUpdated == .hidden)
+  let carPlayOnly = AppearancePreferences.decode(
+    Data(#"{"activity":{"smallActivityTimestamp":"elapsed"}}"#.utf8))
+  #expect(carPlayOnly.values(for: .activity).lastUpdated == .time)
+  let saved = try JSONEncoder().encode(preferences.values(for: .activity))
+  let keys = try #require(JSONSerialization.jsonObject(with: saved) as? [String: Any])
+  #expect(keys["lockScreenTimestamp"] as? String == "hidden")
+  #expect(keys["smallActivityTimestamp"] == nil)
 }
 
 @Test func shortReadoutChoicePersistsPerSurface() throws {
@@ -322,13 +333,13 @@ import Testing
 }
 
 @Test func renamedFieldsKeepTheirStoredKeys() throws {
-  let data = Data(#"{"activity":{"labels":"hidden","smallActivityTimestamp":"elapsed"}}"#.utf8)
+  let data = Data(#"{"activity":{"labels":"hidden","lockScreenTimestamp":"elapsed"}}"#.utf8)
   let preferences = AppearancePreferences.decode(data)
   let activity = preferences.values(for: .activity)
   #expect(activity.cardinalLabels == .hidden)
-  #expect(activity.carPlayActivityTimestamp == .elapsed)
+  #expect(activity.lastUpdated == .elapsed)
   let encoded = try JSONEncoder().encode(activity)
   let keys = try JSONSerialization.jsonObject(with: encoded) as? [String: Any]
   #expect(keys?["labels"] as? String == "hidden")
-  #expect(keys?["smallActivityTimestamp"] as? String == "elapsed")
+  #expect(keys?["lockScreenTimestamp"] as? String == "elapsed")
 }

@@ -211,7 +211,7 @@ final class ScreenshotTests: XCTestCase {
     Screen(name: "settings-appearance-iphone-reset", showsLastRow: true) {
       AnyView(NavigationStack { AppearanceDetailView(surface: .phone) })
     },
-    // The end of the page, with the CarPlay section and the reset button.
+    // The end of the page, with Last Updated and the reset button.
     Screen(name: "settings-appearance-live-activity-reset", showsLastRow: true) {
       AnyView(NavigationStack { AppearanceDetailView(surface: .activity) })
     },
@@ -766,8 +766,7 @@ private struct LiveActivityScreen: View {
 
   private var state: CompassActivityAttributes.ContentState {
     var appearance = AppearanceValues()
-    appearance.lockScreenTimestamp = mode
-    appearance.carPlayActivityTimestamp = mode
+    appearance.lastUpdated = mode
     appearance.shortReadout = shortReadout
     return .init(
       bearing: status == .usable ? bearing : nil, status: status, sampleTime: sampleTime,
