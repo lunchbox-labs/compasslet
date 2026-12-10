@@ -204,17 +204,17 @@ struct CompassActivityControllerTests {
     }
     var values = AppearanceValues()
     values.showDegrees = false
-    store.update { $0.setOverride(values, for: .activity) }
+    store.update { $0.setValues(values, for: .activity) }
     await waitForRewrite(after: 0)
     #expect(system.handle.updates.count == 1)
     #expect(system.handle.updates.last?.appearance?.showDegrees == false)
     // A change that leaves the activity's appearance as it was doesn't rewrite it.
-    store.update { $0.setOverride(values, for: .phone) }
+    store.update { $0.setValues(values, for: .phone) }
     try await Task.sleep(for: .milliseconds(200))
     await controller.waitForPendingOperations()
     #expect(system.handle.updates.count == 1)
     values.showDegrees = true
-    store.update { $0.setOverride(values, for: .activity) }
+    store.update { $0.setValues(values, for: .activity) }
     await waitForRewrite(after: 1)
     #expect(system.handle.updates.count == 2)
     #expect(system.handle.updates.last?.appearance?.showDegrees == true)
@@ -242,7 +242,7 @@ struct CompassActivityControllerTests {
     #expect(dropped == nil)
     var values = AppearanceValues()
     values.showDegrees = false
-    store.update { $0.setOverride(values, for: .activity) }
+    store.update { $0.setValues(values, for: .activity) }
     try await Task.sleep(for: .milliseconds(200))
     #expect(system.handle.updates.isEmpty)
   }

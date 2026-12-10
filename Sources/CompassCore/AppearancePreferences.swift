@@ -5,7 +5,7 @@ public enum AppTheme: String, CaseIterable, Codable, Sendable {
   case system, light, dark
 }
 
-/// Presentations that can follow global appearance or store a whole-surface override.
+/// Presentations that each keep their own appearance values.
 public enum AppearanceSurface: String, CaseIterable, Codable, Sendable {
   case phone, activity
 }
@@ -153,90 +153,62 @@ public struct AppearanceValues: Codable, Hashable, Sendable {
   }
 }
 
-/// One optional override per surface; nil means follow the current global values.
+/// The app's theme and one complete set of values for each surface.
 public struct AppearancePreferences: Codable, Hashable, Sendable {
-  /// App-wide theme, independent of per-surface dial and readout overrides.
+  /// App-wide theme, independent of each surface's dial and readout choices.
   public var theme: AppTheme = .system
-  /// Shared values used by surfaces without an override.
-  public private(set) var global = AppearanceValues()
-  private var phone: AppearanceValues?
-  private var activity: AppearanceValues?
+  private var phone = AppearanceValues()
+  private var activity = AppearanceValues()
 
   public init() {}
 
-  private enum CodingKeys: String, CodingKey { case global, phone, activity, theme }
+  private enum CodingKeys: String, CodingKey { case phone, activity, theme }
 
-  /// Older preferences follow the system without discarding saved dial and readout choices.
+  /// Earlier versions saved shared values that a surface followed until it stored its own.
+  private enum EarlierCodingKeys: String, CodingKey { case global }
+
+  /// A surface saved without its own values takes the shared values an earlier version saved, so
+  /// it looks as it did. An unknown theme follows the system without discarding the rest.
   public init(from decoder: any Decoder) throws {
     let values = try decoder.container(keyedBy: CodingKeys.self)
-    global = try values.decode(AppearanceValues.self, forKey: .global)
-    phone = try values.decodeIfPresent(AppearanceValues.self, forKey: .phone)
-    activity = try values.decodeIfPresent(AppearanceValues.self, forKey: .activity)
+    let shared =
+      try decoder.container(keyedBy: EarlierCodingKeys.self)
+      .decodeIfPresent(AppearanceValues.self, forKey: .global)?.requiringReadout()
+      ?? AppearanceValues()
+    phone = try values.decodeIfPresent(AppearanceValues.self, forKey: .phone) ?? shared
+    activity =
+      (try values.decodeIfPresent(AppearanceValues.self, forKey: .activity) ?? shared)
+      .requiringReadout()
     let storedTheme = try values.decodeIfPresent(String.self, forKey: .theme)
     theme = storedTheme.flatMap(AppTheme.init(rawValue:)) ?? .system
   }
 
-  public func usesGlobal(for surface: AppearanceSurface) -> Bool {
-    override(for: surface) == nil
-  }
-
-  /// Resolves a surface, preserving the text-only activity constraint.
-  public func effective(for surface: AppearanceSurface) -> AppearanceValues {
-    let value = override(for: surface) ?? global.requiringReadout()
-    return surface == .activity ? value.requiringReadout() : value
-  }
-
-  /// The values a surface shows, or the global values when there is no surface.
-  public func values(for surface: AppearanceSurface?) -> AppearanceValues {
-    surface.map { effective(for: $0) } ?? global
-  }
-
-  /// Updates shared values while retaining a usable Live Activity reading.
-  public mutating func setGlobal(_ value: AppearanceValues) {
-    global = value.requiringReadout()
-  }
-
-  /// Discards the override, or starts a fresh copy of the current global values.
-  public mutating func setUsesGlobal(_ usesGlobal: Bool, for surface: AppearanceSurface) {
-    set(usesGlobal ? nil : global.requiringReadout(), for: surface)
-  }
-
-  /// Stores a complete local choice, enforcing the activity readout constraint.
-  public mutating func setOverride(_ value: AppearanceValues, for surface: AppearanceSurface) {
-    set(surface == .activity ? value.requiringReadout() : value, for: surface)
-  }
-
-  /// Stores a surface's override, or the global values when there is no surface.
-  public mutating func setValues(_ value: AppearanceValues, for surface: AppearanceSurface?) {
-    if let surface {
-      setOverride(value, for: surface)
-    } else {
-      setGlobal(value)
-    }
-  }
-
-  /// Loads persisted choices, recovering safely from unsupported or corrupt data.
-  public static func decode(_ data: Data?) -> Self {
-    guard let data, var preferences = try? JSONDecoder().decode(Self.self, from: data) else {
-      return Self()
-    }
-    preferences.global = preferences.global.requiringReadout()
-    preferences.activity = preferences.activity?.requiringReadout()
-    return preferences
-  }
-
-  private func override(for surface: AppearanceSurface) -> AppearanceValues? {
+  public func values(for surface: AppearanceSurface) -> AppearanceValues {
     switch surface {
     case .phone: phone
     case .activity: activity
     }
   }
 
-  private mutating func set(_ value: AppearanceValues?, for surface: AppearanceSurface) {
+  /// Stores a surface's values, keeping a reading on the text-only Live Activity.
+  public mutating func setValues(_ value: AppearanceValues, for surface: AppearanceSurface) {
     switch surface {
     case .phone: phone = value
-    case .activity: activity = value
+    case .activity: activity = value.requiringReadout()
     }
+  }
+
+  /// Returns a surface to the standard values, leaving the other surface and the theme alone.
+  public mutating func reset(_ surface: AppearanceSurface) {
+    setValues(AppearanceValues(), for: surface)
+  }
+
+  /// Loads persisted choices, recovering safely from unsupported or corrupt data.
+  public static func decode(_ data: Data?) -> Self {
+    guard let data, let preferences = try? JSONDecoder().decode(Self.self, from: data) else {
+      return Self()
+    }
+    return preferences
   }
 }
 

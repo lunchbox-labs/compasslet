@@ -56,7 +56,7 @@ struct CompassView: View {
   /// Reduce Motion replaces the rotating dial with steady text unless Appearance keeps the dial.
   private var presentation: PhoneCompassPresentation {
     PhoneCompassPresentation(
-      appearance: appearanceStore.preferences.effective(for: .phone), reduceMotion: reduceMotion)
+      appearance: appearanceStore.preferences.values(for: .phone), reduceMotion: reduceMotion)
   }
   private var appearance: AppearanceValues { presentation.appearance }
   /// Only a rotating dial shown under Reduce Motion steps; steady text keeps smoothed headings.
