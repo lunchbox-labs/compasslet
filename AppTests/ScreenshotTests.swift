@@ -211,7 +211,7 @@ final class ScreenshotTests: XCTestCase {
     Screen(name: "settings-appearance-iphone-reset", showsLastRow: true) {
       AnyView(NavigationStack { AppearanceDetailView(surface: .phone) })
     },
-    // The end of the page, with the CarPlay card and the reset button.
+    // The end of the page, with the CarPlay section and the reset button.
     Screen(name: "settings-appearance-live-activity-reset", showsLastRow: true) {
       AnyView(NavigationStack { AppearanceDetailView(surface: .activity) })
     },
