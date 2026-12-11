@@ -9,6 +9,7 @@ struct CompassSettingsView: View {
   var testBuild = TestBuildIdentity(infoDictionary: Bundle.main.infoDictionary ?? [:])
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @AccessibilityFocusState private var closeFocused: Bool
 
   var body: some View {
@@ -117,14 +118,20 @@ struct CompassSettingsView: View {
 
   /// A permission row with its status and a line beneath its title, read by VoiceOver as one
   /// element, such as "Location, Coordinates, elevation and CarPlay direction, Allowed".
+  /// The line wraps beside the status rather than pushing it below, as LabeledContent would;
+  /// at accessibility text sizes the status goes below, where it has room.
   private func statusRow(_ title: String, detail: String, value: String) -> some View {
-    LabeledContent {
-      Text(value).foregroundStyle(.primary)
-    } label: {
+    let layout =
+      dynamicTypeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+      : AnyLayout(HStackLayout(spacing: 16))
+    return layout {
       VStack(alignment: .leading, spacing: 2) {
         Text(title)
         Text(detail).font(.subheadline).foregroundStyle(.secondary)
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      Text(value).foregroundStyle(.primary).fixedSize()
     }
     .accessibilityElement(children: .combine)
   }
