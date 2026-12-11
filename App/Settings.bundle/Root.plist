@@ -6,9 +6,9 @@
 	<array>
 		<dict>
 			<key>FooterText</key>
-			<string>Location: Compasslet uses location for the iPhone’s coordinates and elevation, and for precise travel direction in CarPlay and the Live Activity. Choose While Using the App with Precise Location on. No location or route history is saved.
+			<string>Location: coordinates, elevation and travel direction in CarPlay and the Live Activity. Not saved.
 
-Motion &amp; Fitness: while the Live Activity is running, Compasslet uses motion activity to tell when you’re driving, so it can better judge when to end the Live Activity. Motion activity isn’t saved.</string>
+Motion &amp; Fitness: tells when you’re driving, to help end the Live Activity at the right time. Not saved.</string>
 			<key>Type</key>
 			<string>PSGroupSpecifier</string>
 		</dict>
