@@ -131,7 +131,8 @@ struct CompassSettingsView: View {
         Text(detail).font(.subheadline).foregroundStyle(.secondary)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
-      Text(value).foregroundStyle(.primary).fixedSize()
+      Text(value).foregroundStyle(.primary)
+        .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
     }
     .accessibilityElement(children: .combine)
   }
