@@ -40,6 +40,8 @@ styles, foreground recovery and unavailable-sensor behavior. Check VoiceOver,
 large Dynamic Type with Bold Text on the smallest supported iPhone, contrast,
 light/dark appearance and Reduce Motion. Reduce Motion normally replaces the dial
 with text; Keep the Dial uses discrete steps rather than continuous rotation.
+Open Compasslet's page in the Settings app and confirm the location and Motion &
+Fitness explanations show beneath the permission rows; simulator tests can't show it.
 
 CarPlay requires Apple's driving-task approval and matching external provisioning;
 the checked-in entitlement and unsigned builds do not establish approval. Validate
