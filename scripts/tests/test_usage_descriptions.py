@@ -23,5 +23,28 @@ class UsageDescriptionTests(unittest.TestCase):
                 self.assertTrue(str(info.get(key, '')).strip(), f'{key} is missing from App/Info.plist')
 
 
+
+class SettingsBundleTests(unittest.TestCase):
+    """The Settings app shows Compasslet's page from App/Settings.bundle, but only a bundle that
+    the app target copies and whose specifiers iOS can read."""
+
+    def test_the_app_target_copies_the_settings_bundle(self):
+        project = (ROOT / 'Compass.xcodeproj/project.pbxproj').read_text()
+        phases = project.split('/* Begin PBXResourcesBuildPhase section */')[1].split(
+            '/* End PBXResourcesBuildPhase section */')[0]
+        app_phase = next(phase for phase in phases.split('isa = PBXResourcesBuildPhase')
+                         if 'Assets.xcassets in Resources' in phase)
+        self.assertIn('Settings.bundle in Resources', app_phase)
+
+    def test_every_specifier_has_a_type_and_text(self):
+        root = plistlib.loads((ROOT / 'App/Settings.bundle/Root.plist').read_bytes())
+        specifiers = root['PreferenceSpecifiers']
+        self.assertTrue(specifiers)
+        for specifier in specifiers:
+            with self.subTest(specifier=specifier):
+                self.assertEqual(specifier.get('Type'), 'PSGroupSpecifier')
+                self.assertTrue(str(specifier.get('FooterText', '')).strip())
+
+
 if __name__ == '__main__':
     unittest.main()
