@@ -47,8 +47,9 @@ extension DriveSessionController.SetupStatus {
     // Also after Allow Once ends, when only the compass screen's notice asks again.
     case .permissionRequired: "Tap Allow Location on the compass screen"
     case .denied: "Choose While Using the App in the Settings app"
-    case .restricted: "Restricted by this device’s settings"
-    case .servicesDisabled: "Turn on Location Services in the Settings app"
+    case .restricted: "Restricted by this device’s settings or management"
+    // Says where, since Open Settings opens Compasslet's page, not the switch for the iPhone.
+    case .servicesDisabled: "Turn on Location Services in Privacy & Security"
     case .preciseLocationRequired: "CarPlay direction needs Precise Location"
     case .unavailable: "Travel direction isn’t available on this device"
     }

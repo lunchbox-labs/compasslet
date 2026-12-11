@@ -237,11 +237,11 @@ extension MotionAuthorization {
   var permissionDetail: String {
     switch self {
     case .authorized: "Helps tell when you’re driving"
-    // Says when Compasslet asks, since nothing here asks.
-    case .notDetermined: "Asked for when you open the app away from the car"
+    // Says when Compasslet asks, since nothing here asks: only once location is allowed.
+    case .notDetermined: "Asked for once location is allowed, away from the car"
     // It can also be off for the whole iPhone, so this doesn't say where.
     case .denied: "Turn on Motion & Fitness in the Settings app"
-    case .restricted: "Restricted by this device’s settings"
+    case .restricted: "Restricted by this device’s settings or management"
     }
   }
 }
