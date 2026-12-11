@@ -40,22 +40,17 @@ extension DriveSessionController.SetupStatus {
     }
   }
 
-  /// What Settings says about location.
-  var settingsDetail: String {
+  /// The line beneath "Location" in Settings: what location is for, or what to do to allow it.
+  var permissionDetail: String {
     switch self {
-    case .ready:
-      "Precise location is enabled for phone coordinates, elevation, and CarPlay travel direction."
-    // Says what location is for and where to allow it, also after Allow Once ends.
-    case .permissionRequired:
-      "Location is used for phone coordinates, elevation, and CarPlay travel direction. Tap Allow Location on the compass screen to allow it."
-    case .denied:
-      "In the Settings app, allow location while using the app for phone location details and CarPlay travel direction."
-    case .restricted: "Location access is restricted by this device’s settings or management."
-    case .servicesDisabled:
-      "Location Services is off. Turn it on in the Settings app under Privacy & Security."
-    case .preciseLocationRequired:
-      "Location is allowed, but CarPlay travel direction needs Precise Location."
-    case .unavailable: "Travel direction is unavailable on this device."
+    case .ready: "Coordinates, elevation and CarPlay direction"
+    // Also after Allow Once ends, when only the compass screen's notice asks again.
+    case .permissionRequired: "Tap Allow Location on the compass screen"
+    case .denied: "Choose While Using the App in the Settings app"
+    case .restricted: "Restricted by this device’s settings"
+    case .servicesDisabled: "Turn on Location Services in the Settings app"
+    case .preciseLocationRequired: "CarPlay direction needs Precise Location"
+    case .unavailable: "Travel direction isn’t available on this device"
     }
   }
 }
