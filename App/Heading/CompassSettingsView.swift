@@ -20,15 +20,18 @@ struct CompassSettingsView: View {
         Section("CarPlay") {
           NavigationLink("Live Activity") { LiveActivitySettingsView() }
         }
-        // One table: a row for each permission's status, then the Settings app, where they're
-        // changed, with the permissions explained in the footer as the other settings are.
-        // Compasslet asks for each on opening; the location notice on the compass screen asks
-        // again.
+        // One table: a row for each permission, with its status and a line saying what it's for
+        // or how to allow it, as the Settings app's rows do, then the Settings app, where they're
+        // changed. Compasslet asks for each on opening; the location notice on the compass screen
+        // asks again.
         Section {
-          statusRow("Location", value: drive.setupStatus.permissionValue)
+          statusRow(
+            "Location", detail: drive.setupStatus.permissionDetail,
+            value: drive.setupStatus.permissionValue)
           // A phone that doesn't report motion activity, as the simulator doesn't, has no row.
           if let motion = drive.motionAccess {
-            statusRow("Motion & Fitness", value: motion.permissionValue)
+            statusRow(
+              "Motion & Fitness", detail: motion.permissionDetail, value: motion.permissionValue)
           }
           if let url = URL(string: UIApplication.openSettingsURLString) {
             Button("Open Settings to Change Permissions") { openURL(url) }
@@ -36,11 +39,6 @@ struct CompassSettingsView: View {
           }
         } header: {
           Text("Permissions")
-        } footer: {
-          VStack(alignment: .leading, spacing: 8) {
-            Text(drive.setupStatus.settingsDetail)
-            if let motion = drive.motionAccess { Text(motion.settingsDetail) }
-          }
         }
         Section {
           Button("Show Welcome Tour", action: showTour)
@@ -117,11 +115,16 @@ struct CompassSettingsView: View {
     }
   }
 
-  /// A permission row that shows its status, read by VoiceOver as one element, such as
-  /// "Location, Allowed".
-  private func statusRow(_ title: String, value: String) -> some View {
-    LabeledContent(title) {
+  /// A permission row with its status and a line beneath its title, read by VoiceOver as one
+  /// element, such as "Location, Coordinates, elevation and CarPlay direction, Allowed".
+  private func statusRow(_ title: String, detail: String, value: String) -> some View {
+    LabeledContent {
       Text(value).foregroundStyle(.primary)
+    } label: {
+      VStack(alignment: .leading, spacing: 2) {
+        Text(title)
+        Text(detail).font(.subheadline).foregroundStyle(.secondary)
+      }
     }
     .accessibilityElement(children: .combine)
   }
@@ -230,19 +233,15 @@ extension MotionAuthorization {
     }
   }
 
-  /// What Settings says about Motion & Fitness.
-  var settingsDetail: String {
+  /// The line beneath "Motion & Fitness" in Settings: what it's for, or what to do to allow it.
+  var permissionDetail: String {
     switch self {
-    case .authorized:
-      "Motion activity helps tell when you’re driving, so Compasslet can better judge when to end the Live Activity. It isn’t saved."
-    // Says why to allow it, and when Compasslet asks, since nothing here asks.
-    case .notDetermined:
-      "Motion activity helps tell when you’re driving, so Compasslet can better judge when to end the Live Activity. Compasslet asks for it when you open the app away from the car, once location is allowed."
+    case .authorized: "Helps tell when you’re driving"
+    // Says when Compasslet asks, since nothing here asks: only once location is allowed.
+    case .notDetermined: "Asked for once location is allowed, away from the car"
     // It can also be off for the whole iPhone, so this doesn't say where.
-    case .denied:
-      "Turn on Motion & Fitness in the Settings app so Compasslet can better judge when to end the Live Activity."
-    case .restricted:
-      "Motion & Fitness access is restricted by this device’s settings or management."
+    case .denied: "Turn on Motion & Fitness in the Settings app"
+    case .restricted: "Restricted by this device’s settings or management"
     }
   }
 }

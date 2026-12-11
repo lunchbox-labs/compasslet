@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PreferenceSpecifiers</key>
+	<array>
+		<dict>
+			<key>FooterText</key>
+			<string>Location: Compasslet uses location for the iPhone’s coordinates and elevation, and for precise travel direction in CarPlay and the Live Activity. Choose While Using the App with Precise Location on. No location or route history is saved.</string>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+		</dict>
+		<dict>
+			<key>FooterText</key>
+			<string>Motion &amp; Fitness: while the Live Activity is running, Compasslet uses motion activity to tell when you’re driving, so it can better judge when to end the Live Activity. Motion activity isn’t saved.</string>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+		</dict>
+	</array>
+</dict>
+</plist>

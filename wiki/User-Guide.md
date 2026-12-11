@@ -91,7 +91,8 @@ haven't answered the prompt, Compasslet asks again the next time you open it awa
 Until you allow it, the Wait Time and Auto-Stop time apply as described above. Access can be off
 for Compasslet or, under Privacy & Security › Motion & Fitness in the Settings app, for the
 whole iPhone. Motion activity isn't saved. To turn location or Motion & Fitness on or off, tap
-Open Settings to Change Permissions there.
+Open Settings to Change Permissions there. Compasslet's page in the Settings app also explains what each
+permission is for.
 
 ### Live Activity Settings
 
