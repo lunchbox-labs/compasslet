@@ -117,7 +117,7 @@ struct CompassSettingsView: View {
   }
 
   /// A permission row with its status and a line beneath its title, read by VoiceOver as one
-  /// element, such as "Location, Coordinates, elevation and CarPlay direction, Allowed".
+  /// element, such as "Location, Coordinates, elevation and direction, Allowed".
   /// The line wraps beside the status rather than pushing it below, as LabeledContent would;
   /// at accessibility text sizes the status goes below, where it has room.
   private func statusRow(_ title: String, detail: String, value: String) -> some View {

@@ -43,7 +43,7 @@ extension DriveSessionController.SetupStatus {
   /// The line beneath "Location" in Settings: what location is for, or what to do to allow it.
   var permissionDetail: String {
     switch self {
-    case .ready: "Coordinates, elevation and CarPlay direction"
+    case .ready: "Coordinates, elevation and direction"
     // Also after Allow Once ends, when only the compass screen's notice asks again.
     case .permissionRequired: "Tap Allow Location on the compass screen"
     case .denied: "Choose While Using the App in the Settings app"
